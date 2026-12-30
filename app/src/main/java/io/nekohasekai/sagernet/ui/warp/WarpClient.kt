@@ -245,7 +245,8 @@ object WarpClient {
      * is saved. [identities] keeps the registrations between tries, so a repeat does not register another device.
      */
     suspend fun prepare(
-        mode: String, name: String, serverId: Long, identities: MutableMap<String, Identity>, handshakeOnly: Boolean, progress: (String) -> Unit,
+        mode: String, name: String, serverId: Long, identities: MutableMap<String, Identity>, handshakeOnly: Boolean,
+        handshakeRegion: String = "", progress: (String) -> Unit,
     ): Draft {
         val server = if (serverId > 0) withContext(Dispatchers.IO) { ProfileManager.getProfile(serverId) } else null
         val modes = when {
@@ -287,8 +288,20 @@ object WarpClient {
                 continue
             }
             val outbound = WarpProfiles.outbound(kind, name, identity, packets.getOrThrow())
-            if (outbound is Masque) outbound.detour_handshake_only = handshakeOnly
-            progress(ru(if (server == null) "Проверяю подключение: $title…" else "Проверяю подключение через «${server.displayName()}»: $title…"))
+            val region = handshakeRegion.trim().uppercase()
+            if (outbound is Masque) {
+                outbound.handshake_region = region
+                outbound.detour_handshake_only = region.isEmpty() && handshakeOnly
+            }
+            progress(
+                ru(
+                    when {
+                        region.isNotEmpty() -> "Проверяю подключение через Psiphon ($region): $title…"
+                        server == null -> "Проверяю подключение: $title…"
+                        else -> "Проверяю подключение через «${server.displayName()}»: $title…"
+                    }
+                )
+            )
             var check = check(outbound, serverId)
             if (!check.connected && !check.unsupported && outbound is Masque) {
                 // Many VPN servers block outbound UDP:443 (QUIC); Cloudflare MASQUE also listens on 2408, 4500, 500.

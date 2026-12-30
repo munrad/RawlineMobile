@@ -140,7 +140,7 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             job = viewModelScope.launch(start = CoroutineStart.LAZY) {
                 val own = coroutineContext[Job]
                 val draft = try {
-                    WarpClient.prepare(request.mode, request.name, request.serverId, identities, request.handshakeOnly) { if (own === job) progress.value = it }
+                    WarpClient.prepare(request.mode, request.name, request.serverId, identities, request.handshakeOnly, request.handshakeRegion) { if (own === job) progress.value = it }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -308,8 +308,14 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
                 WarpProfiles.byId(id)?.let { id to it.apply { name = ru("Общий WARP") } }
             }
             val list = (saved + builtin).map { (id, outbound) ->
-                Row(id, outbound.displayName(), if ((outbound as? Masque)?.detour_handshake_only == true) ru("MASQUE, смена региона") else WarpProfiles.modeName(outbound), outbound.displayAddress(),
-                    (outbound as? Masque)?.detour_handshake_only == true)
+                val masque = outbound as? Masque
+                val modeLabel = when {
+                    masque != null && masque.handshake_region.isNotEmpty() -> ru("MASQUE · ${masque.handshake_region} (напрямую)")
+                    masque?.detour_handshake_only == true -> ru("MASQUE, смена региона")
+                    else -> WarpProfiles.modeName(outbound)
+                }
+                Row(id, outbound.displayName(), modeLabel, outbound.displayAddress(),
+                    masque?.detour_handshake_only == true || (masque?.handshake_region?.isNotEmpty() == true))
             }
             Triple(list, WarpProfiles.chosenId(), ProfileManager.getProfile(DataStore.selectedProxy))
         }
@@ -448,7 +454,7 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
 
     internal class NewWarp(
         val name: String, val mode: String, val groupId: Long, val serverId: Long, val serverName: String, val chain: Boolean,
-        val handshakeOnly: Boolean,
+        val handshakeOnly: Boolean, val handshakeRegion: String = "",
     ) {
         var draft: Outbound? = null
     }
@@ -477,6 +483,34 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         var target = (targets.firstOrNull { it.first == form?.groupId } ?: targets.first()).first
         var server = form?.serverId ?: serverId
         var serverTitle = form?.serverName ?: serverName
+        var usePsiphon = form?.handshakeRegion?.isNotEmpty() == true
+        var psiphonRegion = form?.handshakeRegion?.ifEmpty { "DE" } ?: "DE"
+        val psiphonRegions = listOf(
+            "DE" to "🇩🇪 Германия (DE)",
+            "NL" to "🇳🇱 Нидерланды (NL)",
+            "US" to "🇺🇸 США (US)",
+            "GB" to "🇬🇧 Великобритания (GB)",
+            "FR" to "🇫🇷 Франция (FR)",
+            "FI" to "🇫🇮 Финляндия (FI)",
+            "SE" to "🇸🇪 Швеция (SE)",
+            "CH" to "🇨🇭 Швейцария (CH)",
+            "PL" to "🇵🇱 Польша (PL)",
+            "AT" to "🇦🇹 Австрия (AT)",
+            "CA" to "🇨🇦 Канада (CA)",
+            "JP" to "🇯🇵 Япония (JP)",
+            "SG" to "🇸🇬 Сингапур (SG)",
+            "CZ" to "🇨🇿 Чехия (CZ)",
+            "ES" to "🇪🇸 Испания (ES)",
+            "IT" to "🇮🇹 Италия (IT)",
+            "NO" to "🇳🇴 Норвегия (NO)",
+            "RO" to "🇷🇴 Румыния (RO)",
+            "EE" to "🇪🇪 Эстония (EE)",
+            "LV" to "🇱🇻 Латвия (LV)",
+            "LT" to "🇱🇹 Литва (LT)",
+            "BG" to "🇧🇬 Болгария (BG)",
+            "IE" to "🇮🇪 Ирландия (IE)",
+            "AU" to "🇦🇺 Австралия (AU)",
+        )
 
         fun note(text: String, indent: Int = 0) = TextView(context).apply {
             this.text = text
@@ -537,10 +571,20 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         val handshakeNote = note("")
         fun mode() = kinds.findViewById<View>(kinds.checkedRadioButtonId)?.tag as? String ?: WarpClient.MODE_AUTO
         lateinit var serverRow: TextView
+        lateinit var regionRow: TextView
         fun showServer() {
-            serverRow.text = ru("Подключать") + ": " + if (server > 0) ru("через «$serverTitle»") else ru("Напрямую, без сервера")
-            chain.visibility = if (server > 0) View.VISIBLE else View.GONE
-            val masque = if (server > 0 && mode() == WarpClient.TUNNEL_MASQUE) View.VISIBLE else View.GONE
+            if (usePsiphon && mode() != WarpClient.TUNNEL_MASQUE) {
+                kinds.findViewWithTag<View>(WarpClient.TUNNEL_MASQUE)?.let { kinds.check(it.id) }
+            }
+            serverRow.text = ru("Подключать") + ": " + when {
+                usePsiphon -> ru("Смена региона через Psiphon (напрямую)")
+                server > 0 -> ru("через «$serverTitle»")
+                else -> ru("Напрямую, без сервера")
+            }
+            regionRow.visibility = if (usePsiphon) View.VISIBLE else View.GONE
+            regionRow.text = ru("Страна") + ": " + (psiphonRegions.firstOrNull { it.first == psiphonRegion }?.second ?: psiphonRegion)
+            chain.visibility = if (!usePsiphon && server > 0) View.VISIBLE else View.GONE
+            val masque = if (!usePsiphon && server > 0 && mode() == WarpClient.TUNNEL_MASQUE) View.VISIBLE else View.GONE
             handshakeOnly.visibility = masque
             val direct = masque == View.VISIBLE && handshakeOnly.isChecked
             // Only a connection that starts at the server changes the region.
@@ -548,8 +592,9 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             chain.isEnabled = !direct
             handshakeNote.text = ru(
                 when {
-                    server <= 0 -> "Регион останется вашим. Чтобы сменить его, выберите сервер в нужной стране."
-                    direct -> "Регион станет как у сервера, а трафик пойдёт напрямую, на скорости вашего интернета. Сервер нужен только на время подключения и должен пропускать UDP. Подключайтесь к готовой цепочке."
+                    usePsiphon -> "Psiphon откроет туннель в выбранной стране, а весь трафик пойдёт напрямую через Cloudflare WARP. Свой сервер не нужен."
+                    server <= 0 -> "Регион останется вашим. Чтобы сменить его, выберите Psiphon или сервер в нужной стране."
+                    direct -> "Регион станет как у сервера, а трафик пойдёт напрямую, на скорости вашего интернета. Сервер нужен только на время подключения. Подключайтесь к готовой цепочке."
                     masque == View.VISIBLE -> "Регион станет как у сервера, но весь трафик пойдёт через него. Включите галку выше, чтобы трафик шёл напрямую."
                     else -> "Регион станет как у сервера, но весь трафик пойдёт через него. Менять регион и пускать трафик напрямую умеет только MASQUE."
                 }
@@ -558,17 +603,29 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         handshakeOnly.setOnCheckedChangeListener { _, _ -> showServer() }
         kinds.setOnCheckedChangeListener { _, _ -> showServer() }
         serverRow = link {
-            val choices = arrayListOf(ru("Напрямую, без сервера"))
+            val choices = arrayListOf(
+                ru("Напрямую, без сервера"),
+                ru("Смена региона через Psiphon (напрямую)"),
+            )
             if (serverId > 0) choices.add(serverName)
             choices.add(ru("Выбрать другой сервер"))
             MobileAlertDialogBuilder(context).setTitle(ru("Подключать"))
                 .setItems(choices.toTypedArray()) { _, index ->
                     when {
-                        index == 0 -> server = 0L
+                        index == 0 -> {
+                            usePsiphon = false
+                            server = 0L
+                        }
+                        index == 1 -> {
+                            usePsiphon = true
+                            server = 0L
+                        }
                         index == choices.lastIndex -> {
+                            usePsiphon = false
                             pickServer.launch(Intent(context, ProfileSelectActivity::class.java))
                         }
                         else -> {
+                            usePsiphon = false
                             server = serverId
                             serverTitle = serverName
                         }
@@ -576,6 +633,17 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
                     showServer()
                 }
                 .setNegativeButton(android.R.string.cancel, null).show()
+        }
+        regionRow = link {
+            MobileSelector.show(
+                context,
+                ru("Страна Psiphon"),
+                psiphonRegions.map { it.second },
+                psiphonRegions.indexOfFirst { it.first == psiphonRegion }.coerceAtLeast(0),
+            ) { idx ->
+                psiphonRegion = psiphonRegions[idx].first
+                showServer()
+            }
         }
         showServer()
 
@@ -604,6 +672,7 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             setPadding(dp(24), dp(8), dp(24), 0)
             addView(kinds)
             addView(serverRow)
+            addView(regionRow)
             addView(chain)
             addView(handshakeOnly)
             addView(handshakeNote)
@@ -612,7 +681,16 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             addView(note(ru("Можно выбрать и подписку: при её обновлении WARP останется в группе.")))
         }
         fun read(): NewWarp {
-            return NewWarp(name.text.toString().trim(), mode(), target, server, serverTitle, chain.isChecked, handshakeOnly.isChecked)
+            return NewWarp(
+                name.text.toString().trim(),
+                if (usePsiphon) WarpClient.TUNNEL_MASQUE else mode(),
+                target,
+                if (usePsiphon) 0L else server,
+                serverTitle,
+                !usePsiphon && chain.isChecked,
+                !usePsiphon && handshakeOnly.isChecked,
+                if (usePsiphon) psiphonRegion else "",
+            )
         }
         readForm = ::read
         onServerPicked = { id ->
@@ -638,8 +716,16 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             .setPositiveButton(ru("Проверить и добавить")) { _, _ ->
                 val filled = read()
                 val title = filled.name.ifEmpty { WarpProfiles.nextName(rows.map { it.name }) }
-                val request = NewWarp(title, filled.mode, filled.groupId, filled.serverId, filled.serverName, filled.serverId > 0 && filled.chain,
-                    filled.serverId > 0 && filled.mode == WarpClient.TUNNEL_MASQUE && filled.handshakeOnly)
+                val request = NewWarp(
+                    title,
+                    if (filled.handshakeRegion.isNotEmpty()) WarpClient.TUNNEL_MASQUE else filled.mode,
+                    filled.groupId,
+                    if (filled.handshakeRegion.isNotEmpty()) 0L else filled.serverId,
+                    filled.serverName,
+                    filled.handshakeRegion.isEmpty() && filled.serverId > 0 && filled.chain,
+                    filled.handshakeRegion.isEmpty() && filled.serverId > 0 && filled.mode == WarpClient.TUNNEL_MASQUE && filled.handshakeOnly,
+                    filled.handshakeRegion,
+                )
                 WarpGenerate.confirmTerms(context) { model.prepare(request) }
             }
             .setOnDismissListener {

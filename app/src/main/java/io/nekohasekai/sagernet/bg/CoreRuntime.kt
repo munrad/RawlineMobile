@@ -63,6 +63,11 @@ object CoreRuntime {
             logMaxLines = LOG_QUEUE_LINES
             debug = BuildConfig.DEBUG
         })
+        app.applicationInfo?.nativeLibraryDir?.takeIf { it.isNotEmpty() }?.let { nativeDir ->
+            runCatching {
+                Mobile::class.java.getMethod("setPsiphonBinaryPath", String::class.java).invoke(null, nativeDir)
+            }
+        }
         CoreLog.write("[Info] core: sing-box ${Mobile.version()}, xray ${Mobile.xrayVersion()}, ${Mobile.goVersion()}")
         Mobile.setLogSink(CoreLogSink)
         runCatching { Mobile.setCrashOutput(CoreLog.crashFile.absolutePath) }

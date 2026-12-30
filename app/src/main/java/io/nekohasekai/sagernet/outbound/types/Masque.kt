@@ -52,6 +52,7 @@ class Masque : Outbound("masque") {
     @JvmField var disable_version_fallback: Boolean = false
     /** The server before it in a chain only opens the tunnel: the exit region stays, the traffic goes directly. HTTP/3 only. */
     @JvmField var detour_handshake_only: Boolean = false
+    @JvmField var handshake_region: String = ""
     @JvmField var tls: Tls = Tls()
     @JvmField var quic: QuicFields = QuicFields()
 
@@ -131,6 +132,7 @@ class Masque : Outbound("masque") {
         }
         if (obj.contains("disable_version_fallback")) disable_version_fallback = obj.bool("disable_version_fallback")
         if (obj.contains("detour_handshake_only")) detour_handshake_only = obj.bool("detour_handshake_only")
+        if (obj.contains("handshake_region")) handshake_region = obj.string("handshake_region").trim().uppercase()
         if (obj.contains("tls")) {
             val tlsObject = obj.obj("tls")
             tls.parseFromJson(tlsObject)
@@ -167,6 +169,7 @@ class Masque : Outbound("masque") {
             "true","1" -> true; "false","0" -> false; else -> return false
         } else http_version==3
         detour_handshake_only=q.valueFully("detour_handshake_only") in listOf("true","1")
+        handshake_region=q.valueFully("handshake_region").trim().uppercase()
         super.parseFromLink(url)
         serverPort=url.port(443)
         tls.parseFromLink(url);tls.enabled=true
@@ -183,6 +186,7 @@ class Masque : Outbound("masque") {
         addQueryItem("http_version",http_version.toString())
         addQueryItem("disable_version_fallback",disable_version_fallback.toString())
         if(detour_handshake_only) addQueryItem("detour_handshake_only","true")
+        if(handshake_region.isNotEmpty()) addQueryItem("handshake_region",handshake_region)
         addQueryItems(baseLinkQuery())
         addQueryItems(tls.exportToLink());addQueryItems(quic.exportToLink())
     }.build()
@@ -199,6 +203,7 @@ class Masque : Outbound("masque") {
         if (http_version != 0) obj["http_version"] = http_version
         if (disable_version_fallback) obj["disable_version_fallback"] = true
         if (detour_handshake_only) obj["detour_handshake_only"] = true
+        if (handshake_region.isNotEmpty()) obj["handshake_region"] = handshake_region
         obj["tls"] = tls.exportToJson()
         obj.merge(quic.exportToJson())
         return obj
@@ -215,9 +220,9 @@ class Masque : Outbound("masque") {
     override fun build(ctx: BuildContext): BuildResult {
         if (private_key.isEmpty()) return BuildResult(JsonObject(), "${displayTypeAndName()}: the private key is empty")
         if (address.isEmpty()) return BuildResult(JsonObject(), "${displayTypeAndName()}: no address is set")
-        if (detour_handshake_only && http_version == 2) return BuildResult(
-            JsonObject(), "${displayTypeAndName()}: перейти на прямое подключение умеет только HTTP/3. Поставьте в WARP HTTP/3 и сервер, " +
-                "который пропускает UDP, или выключите «Сменить регион через сервер».",
+        if ((detour_handshake_only || handshake_region.isNotEmpty()) && http_version == 2) return BuildResult(
+            JsonObject(), "${displayTypeAndName()}: перейти на прямое подключение умеет только HTTP/3. Поставьте в WARP HTTP/3 " +
+                "или отключите смену региона.",
         )
 
         tls.enabled = true
@@ -232,6 +237,7 @@ class Masque : Outbound("masque") {
         if (http_version != 0) obj["http_version"] = http_version
         if (disable_version_fallback) obj["disable_version_fallback"] = true
         if (detour_handshake_only) obj["detour_handshake_only"] = true
+        if (handshake_region.isNotEmpty()) obj["handshake_region"] = handshake_region
         // REALITY, the only TLS build error, is dropped here.
         val tlsObject = tls.build(ctx)
         tlsObject.remove("reality")
