@@ -121,7 +121,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .text(R.string.github)
                                 .setOnClickAction {
                                     requireContext().launchCustomTab(
-                                        "https://github.com/ttrroyy/RawlineMobile"
+                                        "https://github.com/munrad/RawlineMobile"
 
                                     )
                                 }
