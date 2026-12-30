@@ -780,14 +780,17 @@ class NativeTransportSettingsActivity : ProfileSettingsActivity<Outbound>() {
         accountPick.setOnPreferenceClickListener {
             val options=accountOptions()
             val current=options.indexOfFirst { it.first==currentAccount() }.coerceAtLeast(0)
-            app.rawline.mobile.ui.MobileAlertDialogBuilder(requireContext()).setTitle(accountPick.title)
-                .setSingleChoiceItems(options.map { it.second }.toTypedArray(),current) { dialog,which ->
-                    dialog.dismiss()
-                    val picked=options[which].first
-                    // The warning of the original app when MAX is chosen.
-                    if(picked=="server:max" || picked.startsWith("max")) app.rawline.mobile.ui.MaxLoginActivity.confirmRisk(requireContext()) { chooseAccount(picked) }
-                    else chooseAccount(picked)
-                }.setNegativeButton(android.R.string.cancel,null).show()
+            app.rawline.mobile.ui.MobileSelector.show(
+                requireContext(),
+                accountPick.title?.toString().orEmpty(),
+                options.map { it.second },
+                current,
+            ) { which ->
+                val picked=options[which].first
+                // The warning of the original app when MAX is chosen.
+                if(picked=="server:max" || picked.startsWith("max")) app.rawline.mobile.ui.MaxLoginActivity.confirmRisk(requireContext()) { chooseAccount(picked) }
+                else chooseAccount(picked)
+            }
             true
         }
         refreshEditors()

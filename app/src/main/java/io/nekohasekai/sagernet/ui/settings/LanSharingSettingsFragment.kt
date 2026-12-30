@@ -49,7 +49,9 @@ object LanSharingSettings {
         if (!DataStore.lanSharingEnabled) {
             DataStore.lanSharingEnabled = true
             fragment.findPreference<SwitchPreference>(SettingsRegistry.LAN_SHARING_ENABLED.key)?.isChecked = true
-            fragment.needReload()
+            if (DataStore.serviceState.started) {
+                SagerNet.reloadService()
+            }
         }
         val ip = cachedIps.firstOrNull()
         if (ip.isNullOrBlank()) {

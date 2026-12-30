@@ -289,7 +289,23 @@ object WarpClient {
             val outbound = WarpProfiles.outbound(kind, name, identity, packets.getOrThrow())
             if (outbound is Masque) outbound.detour_handshake_only = handshakeOnly
             progress(ru(if (server == null) "Проверяю подключение: $title…" else "Проверяю подключение через «${server.displayName()}»: $title…"))
-            val check = check(outbound, serverId)
+            var check = check(outbound, serverId)
+            if (!check.connected && !check.unsupported && outbound is Masque) {
+                // Many VPN servers block outbound UDP:443 (QUIC); Cloudflare MASQUE also listens on 2408, 4500, 500.
+                val defaultPort = outbound.serverPort
+                for (altPort in listOf(2408, 4500, 500)) {
+                    if (altPort == defaultPort) continue
+                    outbound.serverPort = altPort
+                    progress(ru("Проверяю MASQUE (порт $altPort)…"))
+                    val altCheck = check(outbound, serverId)
+                    if (altCheck.connected || altCheck.unsupported) {
+                        check = altCheck
+                        break
+                    }
+                    details += "$title (:$altPort): ${altCheck.error}"
+                }
+                if (!check.connected && !check.unsupported) outbound.serverPort = defaultPort
+            }
             if (check.connected || check.unsupported) return Draft(outbound, check, "", "")
             details += "$title: ${check.error}"
             // The plain WireGuard draft is the one an address search starts from.

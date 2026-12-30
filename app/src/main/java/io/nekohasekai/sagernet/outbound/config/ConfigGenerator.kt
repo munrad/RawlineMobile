@@ -1628,7 +1628,17 @@ class ConfigGenerator @JvmOverloads constructor(
         // set that started empty could flip it and be refused before it is cached (rule_set_remote.go:214), so
         // every later start would fail on it again.
         if (selectors.ruleSets.isNotEmpty() && !settings.deferRuleSets) {
-            appendDnsRoute(rules, conditions.copy().merge(jsonObjectOf("rule_set" to selectors.ruleSets)), server, disableIPv6)
+            // sing-box 1.14+ rejects IP/geoip rule-sets inside dns.rules ("Legacy Address Filter Fields").
+            val domainRuleSets = JsonArray()
+            for (item in selectors.ruleSets) {
+                val tag = item.toString()
+                if (!tag.startsWith("geoip-", ignoreCase = true) && !tag.startsWith("geoip:", ignoreCase = true)) {
+                    domainRuleSets.add(item)
+                }
+            }
+            if (domainRuleSets.isNotEmpty()) {
+                appendDnsRoute(rules, conditions.copy().merge(jsonObjectOf("rule_set" to domainRuleSets)), server, disableIPv6)
+            }
         }
         if (selectors.hasInlineConditions()) {
             appendDnsRoute(

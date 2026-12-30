@@ -161,18 +161,50 @@ abstract class ThemedActivity : AppCompatActivity, androidx.preference.Preferenc
     fun snackbar(@StringRes resId: Int): Snackbar = snackbar("").setText(resId)
     fun snackbar(text: CharSequence): Snackbar = snackbarInternal(text).apply {
         val density=resources.displayMetrics.density
-        // Pulled down it goes away, as notifications do; the sideways swipe stays as well.
+        // Pulled down or swiped sideways it goes away immediately, like system notifications.
+        var downX=Float.NaN
         var downY=Float.NaN
+        var swiping=false
         view.setOnTouchListener { bar,event ->
             when(event.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> downY=event.rawY
-                android.view.MotionEvent.ACTION_MOVE -> if(!downY.isNaN()) bar.translationY=(event.rawY-downY).coerceAtLeast(0f)
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downX=event.rawX
+                    downY=event.rawY
+                    swiping=false
+                }
+                android.view.MotionEvent.ACTION_MOVE -> if(!downY.isNaN()) {
+                    val dx=event.rawX-downX
+                    val dy=(event.rawY-downY).coerceAtLeast(0f)
+                    if (!swiping && (kotlin.math.abs(dx) > 8 * density || dy > 8 * density)) {
+                        swiping = true
+                        bar.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    if (swiping) {
+                        if (kotlin.math.abs(dx) > dy) {
+                            bar.translationX = dx
+                            bar.translationY = 0f
+                            bar.alpha = (1f - kotlin.math.abs(dx) / (bar.width.coerceAtLeast(1) * 0.7f)).coerceIn(0.2f, 1f)
+                        } else {
+                            bar.translationY = dy
+                            bar.translationX = 0f
+                            bar.alpha = (1f - dy / (bar.height.coerceAtLeast(1) * 1.2f)).coerceIn(0.2f, 1f)
+                        }
+                    }
+                }
                 android.view.MotionEvent.ACTION_UP,android.view.MotionEvent.ACTION_CANCEL -> {
-                    if(!downY.isNaN() && event.rawY-downY>32*density) dismiss() else bar.animate().translationY(0f).setDuration(120).start()
-                    downY=Float.NaN
+                    val dx = if (downX.isNaN()) 0f else event.rawX - downX
+                    val dy = if (downY.isNaN()) 0f else event.rawY - downY
+                    if (dy > 20 * density || kotlin.math.abs(dx) > 48 * density) {
+                        dismiss()
+                    } else {
+                        bar.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(120).start()
+                    }
+                    downX = Float.NaN
+                    downY = Float.NaN
+                    swiping = false
                 }
             }
-            false
+            swiping
         }
         setTextColor(MobilePalette.text)
         setActionTextColor(MobilePalette.accent(this@ThemedActivity))
