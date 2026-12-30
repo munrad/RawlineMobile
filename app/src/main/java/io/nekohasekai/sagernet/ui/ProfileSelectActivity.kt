@@ -88,12 +88,12 @@ class ProfileSelectActivity : ThemedActivity(R.layout.layout_current_connections
             setPadding(dp(16), dp(12), dp(12), dp(12))
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
-            val arrow = ContextCompat.getDrawable(context, R.drawable.ic_arrow_drop_down_24)?.mutate()?.apply {
+            val arrow = ContextCompat.getDrawable(context, R.drawable.ic_baseline_expand_more_24)?.mutate()?.apply {
                 setTint(MobilePalette.muted)
             }
             setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, arrow, null)
             compoundDrawablePadding = dp(8)
-            MobileFeedback.apply(this, radius = MobilePalette.rowDp)
+            MobileFeedback.apply(this, radius = MobilePalette.rowDp.toFloat())
             setOnClickListener {
                 if (groups.size > 1) MobileSelector.show(
                     this@ProfileSelectActivity, getString(R.string.menu_group),
@@ -158,7 +158,7 @@ class ProfileSelectActivity : ThemedActivity(R.layout.layout_current_connections
         val loading = lifecycleScope.launch {
             profiles = withContext(Dispatchers.IO) {
                 SagerDatabase.proxyDao.getByGroup(group.id)
-                    .filter { allowAutoSelectors || it.type != ProxyEntity.TYPE_AUTO_SELECTOR }
+                    .filter { allowAutoSelectors || it.type != "autoselector" }
                     .onEach { it.displayName() }
             }
             render()

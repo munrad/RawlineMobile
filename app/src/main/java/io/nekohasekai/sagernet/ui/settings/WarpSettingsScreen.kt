@@ -491,7 +491,7 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             textSize = 15f
             background = MobilePalette.rowShape(context)
             setPadding(dp(14), dp(10), dp(12), dp(10))
-            val arrow = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_arrow_drop_down_24)?.mutate()?.apply {
+            val arrow = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_baseline_expand_more_24)?.mutate()?.apply {
                 setTint(MobilePalette.accent(context))
             }
             setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, arrow, null)
@@ -503,7 +503,7 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
                 topMargin = dp(8)
                 bottomMargin = dp(4)
             }
-            MobileFeedback.apply(this, radius = MobilePalette.rowDp)
+            MobileFeedback.apply(this, radius = MobilePalette.rowDp.toFloat())
             setOnClickListener { onClick() }
         }
 
