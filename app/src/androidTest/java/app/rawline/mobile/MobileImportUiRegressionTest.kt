@@ -148,6 +148,43 @@ class MobileImportUiRegressionTest {
         ui { activity.finish() }
     }
 
+    @Test fun unsavedDnsRuleSurvivesRecreation() {
+        val savedRules = DataStore.dnsRules
+        fun views() = android.view.inspector.WindowInspector.getGlobalWindowViews().flatMap(::descendants)
+        fun tapText(text: Int) {
+            await("No ${context.getString(text)}") { ui { views().any { it is android.widget.TextView && it.text.toString() == context.getString(text) } } }
+            ui {
+                var view = views().last { it is android.widget.TextView && it.text.toString() == context.getString(text) }
+                while (!view.hasOnClickListeners()) view = view.parent as View
+                view.performClick()
+            }
+        }
+        fun editors() = views().filterIsInstance<android.widget.EditText>().map { it.text.toString() }
+        try {
+            DataStore.dnsRules = ""
+            ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)).use { scenario ->
+                scenario.onActivity { it.openSettingsScreen(app.rawline.mobile.ui.settings.DnsSettingsFragment::class.java.name, "DNS") }
+                tapText(R.string.dns_rules_title)
+                tapText(R.string.dns_rules_add)
+                await("No rule editor") { ui { editors().size >= 2 } }
+                ui {
+                    val (sites, server) = views().filterIsInstance<android.widget.EditText>()
+                    sites.setText("example.com\nexample.org")
+                    server.setText("9.9.9.9")
+                }
+                scenario.recreate()
+                await("The typed rule is gone") { ui { editors() == listOf("example.com\nexample.org", "9.9.9.9") } }
+                tapText(R.string.save)
+                await("The restored rule was not saved") {
+                    app.rawline.mobile.outbound.config.DnsRules.decode(DataStore.dnsRules).singleOrNull()?.server == "9.9.9.9"
+                }
+            }
+        } finally {
+            DataStore.dnsRules = savedRules
+        }
+    }
+
     @Test fun settingsTileOpensDirectlyAndNestedBackSurvivesRecreation() {
         val current = AtomicReference<MainActivity>()
         ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)

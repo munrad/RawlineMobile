@@ -1,9 +1,13 @@
 package app.rawline.mobile.ui.settings
 
 import android.content.Context
+import android.os.Bundle
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.os.bundleOf
 import app.rawline.mobile.R
 import app.rawline.mobile.database.DataStore
 import app.rawline.mobile.outbound.config.DnsRule
@@ -14,18 +18,45 @@ import app.rawline.mobile.ui.MobileSheetDialog
 import app.rawline.mobile.ui.ServerUi
 
 /** The DNS rules of the settings: which sites resolve through which server, through the proxy or directly. */
-internal object DnsRulesEditor {
-    fun summary(context: Context): String {
-        val rules = DnsRules.decode(DataStore.dnsRules)
-        return if (rules.isEmpty()) context.getString(R.string.dns_rules_summary_empty)
-        else context.getString(R.string.dns_rules_summary, rules.size, rules.count { it.enabled })
+internal class DnsRulesEditor(private val context: Context, private val pickRuleSets: (List<String>) -> Unit, private val changed: () -> Unit) {
+    private class Draft(val dialog: MobileSheetDialog, val index: Int?, val sites: EditText, val server: EditText, val direct: SwitchCompat, val enabled: SwitchCompat)
+
+    private var list: MobileSheetDialog? = null
+    private var draft: Draft? = null
+    private var render = {}
+
+    /** What is open and typed, for the screen that takes this one's place after a rotation or a theme change. */
+    fun save(): Bundle? {
+        if (list == null) return null
+        val open = draft ?: return Bundle()
+        return bundleOf(INDEX to (open.index ?: NEW), SITES to open.sites.text.toString(), SERVER to open.server.text.toString(),
+            DIRECT to open.direct.isChecked, ENABLED to open.enabled.isChecked)
     }
 
-    fun show(context: Context, pickRuleSets: (List<String>, (List<String>) -> Unit) -> Unit, changed: () -> Unit) {
+    fun restore(state: Bundle) {
+        show()
+        if (!state.containsKey(INDEX)) return
+        edit(state.getInt(INDEX).takeIf { it != NEW }, DnsRule(state.getBoolean(ENABLED), DnsRules.lines(state.getString(SITES).orEmpty()),
+            state.getString(SERVER).orEmpty(), state.getBoolean(DIRECT)))
+    }
+
+    fun close() {
+        draft?.dialog?.dismiss()
+        list?.dismiss()
+    }
+
+    fun useRuleSets(selected: List<String>) {
+        val sites = draft?.sites ?: return
+        sites.setText(DnsRules.withRuleSets(DnsRules.lines(sites.text.toString()), selected).joinToString("\n"))
+    }
+
+    fun show() {
         val ui = ServerUi(context)
         val dialog = MobileSheetDialog(context)
+        list = dialog
+        dialog.setOnDismissListener { if (list === dialog) list = null }
         val body = ui.column(16)
-        fun render() {
+        render = {
             body.removeAllViews()
             body.addView(ui.text(context.getString(R.string.dns_rules_title), 19f, bold = true))
             body.addView(ui.text(context.getString(R.string.dns_rules_note), 14f, MobilePalette.muted).apply { setPadding(0, ui.dp(6), 0, ui.dp(8)) })
@@ -35,10 +66,10 @@ internal object DnsRulesEditor {
                 val title = if (rule.sites.size > 2) context.getString(R.string.dns_rules_more, shown, rule.sites.size - 2) else shown
                 val subtitle = listOfNotNull(rule.server, context.getString(if (rule.direct) R.string.dns_rules_direct else R.string.dns_rules_via_proxy),
                     context.getString(R.string.dns_rules_off).takeIf { !rule.enabled }).joinToString(" · ")
-                body.addView(ui.tile(title, subtitle, R.drawable.ic_action_dns) { edit(context, index, pickRuleSets) { render(); changed() } },
+                body.addView(ui.tile(title, subtitle, R.drawable.ic_action_dns) { edit(index, rule) },
                     LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
             }
-            body.addView(ui.tile(context.getString(R.string.dns_rules_add), null, R.drawable.ic_mobile_add) { edit(context, null, pickRuleSets) { render(); changed() } },
+            body.addView(ui.tile(context.getString(R.string.dns_rules_add), null, R.drawable.ic_mobile_add) { edit(null, DnsRule()) },
                 LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
         }
         render()
@@ -46,27 +77,25 @@ internal object DnsRulesEditor {
         dialog.show()
     }
 
-    private fun edit(context: Context, index: Int?, pickRuleSets: (List<String>, (List<String>) -> Unit) -> Unit, saved: () -> Unit) {
+    private fun edit(index: Int?, rule: DnsRule) {
         val ui = ServerUi(context)
         val rules = DnsRules.decode(DataStore.dnsRules).toMutableList()
-        val rule = index?.let(rules::getOrNull) ?: DnsRule()
         val dialog = MobileSheetDialog(context)
         val body = ui.column(16)
         body.addView(ui.text(context.getString(if (index == null) R.string.dns_rules_new else R.string.dns_rules_rule), 19f, bold = true))
         val sites = ui.field(body, context.getString(R.string.dns_rules_sites), rule.sites.joinToString("\n"), multiline = true)
         body.addView(ui.text(context.getString(R.string.dns_rules_sites_help), 13f, MobilePalette.muted).apply { setPadding(ui.dp(4), ui.dp(4), 0, 0) })
         body.addView(ui.tile(context.getString(R.string.rule_set_picker_title), null, R.drawable.ic_action_dns) {
-            pickRuleSets(DnsRules.parse(DnsRules.lines(sites.text.toString())).ruleSets) { selected ->
-                val original = DnsRules.lines(sites.text.toString())
-                sites.setText(DnsRules.withRuleSets(original, selected).joinToString("\n"))
-            }
+            pickRuleSets(DnsRules.parse(DnsRules.lines(sites.text.toString())).ruleSets)
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
         val server = ui.field(body, context.getString(R.string.dns_rules_server), rule.server)
         val direct = ui.switchRow(body, context.getString(R.string.dns_rules_direct_switch), rule.direct)
         val enabled = ui.switchRow(body, context.getString(R.string.dns_rules_enabled), rule.enabled)
+        draft = Draft(dialog, index, sites, server, direct, enabled)
+        dialog.setOnDismissListener { if (draft?.dialog === dialog) draft = null }
         val error = TextView(context).apply { setTextColor(android.graphics.Color.rgb(232, 120, 112)); textSize = 14f; setPadding(ui.dp(4), ui.dp(8), 0, 0) }
         body.addView(error)
-        fun store(list: List<DnsRule>) { DataStore.dnsRules = DnsRules.encode(list); dialog.dismiss(); saved() }
+        fun store(list: List<DnsRule>) { DataStore.dnsRules = DnsRules.encode(list); dialog.dismiss(); render(); changed() }
         body.addView(ui.button(context.getString(R.string.save), primary = true) {
             val next = DnsRule(enabled.isChecked, DnsRules.lines(sites.text.toString()), server.text.toString().trim(), direct.isChecked)
             val problem = next.copy(enabled = true).problem()
@@ -82,5 +111,20 @@ internal object DnsRulesEditor {
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(8) })
         dialog.setContentView(ScrollView(MobilePalette.scrollContext(context)).apply { addView(body) })
         dialog.show()
+    }
+
+    companion object {
+        private const val INDEX = "index"
+        private const val SITES = "sites"
+        private const val SERVER = "server"
+        private const val DIRECT = "direct"
+        private const val ENABLED = "enabled"
+        private const val NEW = -1
+
+        fun summary(context: Context): String {
+            val rules = DnsRules.decode(DataStore.dnsRules)
+            return if (rules.isEmpty()) context.getString(R.string.dns_rules_summary_empty)
+            else context.getString(R.string.dns_rules_summary, rules.size, rules.count { it.enabled })
+        }
     }
 }

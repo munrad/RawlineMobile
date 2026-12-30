@@ -27,11 +27,9 @@ import moe.matsuri.nb4a.ui.EditConfigPreference
 
 /** Routing Settings › DNS: the simple settings, predefined answers and the custom DNS object. */
 class DnsSettingsFragment : SettingsScreenFragment(R.xml.settings_dns) {
-    private var pickedRuleSets: ((List<String>) -> Unit)? = null
+    private var rulesEditor: DnsRulesEditor? = null
     private val ruleSetPicker = registerForActivityResult(app.rawline.mobile.ui.route.RuleSetPickerActivity.Contract()) { entries ->
-        val callback = pickedRuleSets
-        pickedRuleSets = null
-        if (entries != null) callback?.invoke(entries)
+        if (entries != null) rulesEditor?.useRuleSets(entries)
     }
 
     override fun bind() {
@@ -39,10 +37,7 @@ class DnsSettingsFragment : SettingsScreenFragment(R.xml.settings_dns) {
             title = getString(R.string.dns_rules_title)
             summary = DnsRulesEditor.summary(requireContext())
             setOnPreferenceClickListener {
-                DnsRulesEditor.show(requireContext(), { selected, result ->
-                    pickedRuleSets = result
-                    ruleSetPicker.launch(selected)
-                }) { summary = DnsRulesEditor.summary(requireContext()); needReload() }
+                rulesEditor().show()
                 true
             }
         }
@@ -113,6 +108,22 @@ class DnsSettingsFragment : SettingsScreenFragment(R.xml.settings_dns) {
         }
     }
 
+    private fun rulesEditor() = rulesEditor ?: DnsRulesEditor(requireContext(), ruleSetPicker::launch) {
+        pref<Preference>("dnsRules").summary = DnsRulesEditor.summary(requireContext())
+        needReload()
+    }.also { rulesEditor = it }
+
+    override fun onSaveInstanceState(outState: android.os.Bundle) {
+        super.onSaveInstanceState(outState)
+        rulesEditor?.save()?.let { outState.putBundle(KEY_RULES_EDITOR, it) }
+    }
+
+    override fun onDestroyView() {
+        rulesEditor?.close()
+        rulesEditor = null
+        super.onDestroyView()
+    }
+
     /** DnsServerHistory::Remember for a server the screen took in place of another (dialog_manage_routes.cpp:635-640). */
     private fun rememberAccepted(key: String, remember: (String) -> Unit) {
         val preference = pref<EditTextPreference>(key)
@@ -130,6 +141,7 @@ class DnsSettingsFragment : SettingsScreenFragment(R.xml.settings_dns) {
     override fun onViewCreated(view: android.view.View, savedInstanceState: android.os.Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         showRouteOverride()
+        savedInstanceState?.getBundle(KEY_RULES_EDITOR)?.let { rulesEditor().restore(it) }
     }
 
     override fun onResume() {
@@ -171,6 +183,7 @@ class DnsSettingsFragment : SettingsScreenFragment(R.xml.settings_dns) {
         const val KEY_BEHAVIOUR = "dnsBehaviour"
         const val KEY_ADVANCED = "dnsAdvanced"
         const val KEY_ROUTE_OVERRIDE = "dnsRouteOverride"
+        const val KEY_RULES_EDITOR = "dnsRulesEditor"
     }
 }
 
