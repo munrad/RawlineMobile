@@ -1332,7 +1332,7 @@ class MobileHomeFragment : ToolbarFragment() {
                 val rows =LinearLayout(requireContext()).apply { orientation=LinearLayout.VERTICAL }
                 val profileDrag=MobileReorder(rows,serverScroll,{ reorderActive(it) },{
                     saveReorder(group.id,MobileProfilePaging.reorder(ids,visibleProfiles.take(built).map { p -> p.id },it))
-                })
+                }, onHoldMenu = { id -> openProfileMenu(id, group) })
                 profileDrag.movable=true
                 val receiveProfile: (Long,Long?) -> Unit = { id,before ->
                     moveProfile(id,group.id,before ?: ids.getOrNull(window.end))
@@ -1849,6 +1849,91 @@ class MobileHomeFragment : ToolbarFragment() {
         }
     }
 
+    private fun confirmSpeedTest(ids: List<Long>, groupId: Long) {
+        val run = {
+            if (!TestSessionClient.startProfiles(TestSpec.KIND_SPEED, ids, groupId)) {
+                Toast.makeText(requireContext(), R.string.profiles_test_busy, Toast.LENGTH_SHORT).show()
+            }
+        }
+        if (ids.size <= 1) {
+            run()
+            return
+        }
+        MobileAlertDialogBuilder(requireContext())
+            .setTitle(R.string.speed_test_confirm_title)
+            .setMessage(R.string.speed_test_confirm_message)
+            .setPositiveButton(R.string.profiles_test_start) { _, _ -> run() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun openProfileMenu(profileId: Long, group: ProxyGroup) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val profile = withContext(Dispatchers.IO) { ProfileManager.getProfile(profileId) } ?: return@launch
+            if (!isAdded) return@launch
+            val dialog = MobileSheetDialog(requireContext())
+            val body = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(24)) }
+            val handle = FrameLayout(requireContext()).apply {
+                addView(View(requireContext()).apply { background = GradientDrawable().apply { setColor(muted); cornerRadius = dp(2).toFloat() } }, FrameLayout.LayoutParams(dp(36), dp(4), Gravity.CENTER))
+            }
+            body.addView(handle, LinearLayout.LayoutParams(-1, dp(48)))
+            body.addView(text(profile.displayName(), 18f).apply { setTypeface(typeface, Typeface.BOLD) })
+            fun entry(label: String, icon: Int, action: () -> Unit) {
+                val row = LinearLayout(requireContext()).apply {
+                    gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56); background = tile(); isFocusable = true; contentDescription = label
+                    setOnClickListener { dialog.dismiss(); action() }
+                    MobileFeedback.apply(this)
+                }
+                row.addView(ImageView(requireContext()).apply { setImageResource(icon); imageTintList = android.content.res.ColorStateList.valueOf(blue) }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginStart = dp(14) })
+                row.addView(text(label, 17f).apply { gravity = Gravity.CENTER_VERTICAL; setTypeface(typeface, Typeface.BOLD) }, LinearLayout.LayoutParams(-1, -2))
+                body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
+            }
+            entry(getString(R.string.qmobile_ping), R.drawable.ic_mobile_test) {
+                testMenu(longArrayOf(profile.id), profile.displayName(), group.id)
+            }
+            entry(ru("Тест выходного IP"), R.drawable.ic_mobile_globe) {
+                if (!TestSessionClient.startProfiles(TestSpec.KIND_IP, listOf(profile.id), group.id)) {
+                    Toast.makeText(requireContext(), R.string.profiles_test_busy, Toast.LENGTH_SHORT).show()
+                }
+            }
+            entry(ru("Спидтест"), R.drawable.ic_baseline_speed_24) {
+                confirmSpeedTest(listOf(profile.id), group.id)
+            }
+            entry(getString(R.string.service_check), R.drawable.ic_baseline_check_circle_24) {
+                profileServiceCheck(profile)
+            }
+            entry(getString(R.string.qmobile_share), R.drawable.ic_mobile_share) {
+                shareProfile(profile)
+            }
+            val pinned = profile.id in pinnedProfiles()
+            entry(getString(if (pinned) R.string.qmobile_unpin else R.string.qmobile_pin), if (pinned) R.drawable.ic_mobile_pin_off else R.drawable.ic_mobile_pin) {
+                togglePinnedProfile(profile.id)
+            }
+            if (!group.isSubscription || !group.subOptions.hideServerSettings) {
+                entry(getString(R.string.qmobile_edit), R.drawable.ic_mobile_settings) {
+                    startActivity(profile.profileSettingsIntent(requireContext(), group.isSubscription))
+                }
+            }
+            entry(getString(R.string.qmobile_delete), R.drawable.ic_mobile_delete) {
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val result = withContext(Dispatchers.IO) { ProfileManager.batchDeleteProfiles(listOf(profile.id), stopRunning = true) }
+                    if (!result.ok) Toast.makeText(requireContext(), R.string.qmobile_delete_failed, Toast.LENGTH_LONG).show()
+                    else if (profile.type == "qwdtt" && profile.id !in result.kept) app.rawline.mobile.ktx.runOnDefaultDispatcher {
+                        if (app.rawline.mobile.deploy.QwdttProfileApi.releaseDeleted(listOf(profile)) > 0) withContext(Dispatchers.Main) {
+                            Toast.makeText(app.rawline.mobile.ktx.app, ru("Устройство отвязано от сервера"), Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+            dialog.setContentView(androidx.core.widget.NestedScrollView(MobilePalette.scrollContext(requireContext())).apply {
+                isHorizontalScrollBarEnabled = false
+                clipToPadding = false
+                addView(body, FrameLayout.LayoutParams(-1, -2))
+            })
+            dialog.show()
+        }
+    }
+
     private fun testMenu(ids: LongArray, label: String, gid: Long, wholeGroup: Boolean=false) {
         TestSessionClient.start(TestSpec(TestSpec.KIND_URL, profileIds=ids,scopeLabel=label,sortGroupId=if(wholeGroup) gid else 0L),gid)
         // A repeated ping starts its spinner over at once.
@@ -1936,6 +2021,22 @@ class MobileHomeFragment : ToolbarFragment() {
             startActivity(Intent(requireContext(),ProviderRoutingActivity::class.java).putExtra("groupId",group.id))
         }
         entry(getString(R.string.qmobile_ping),R.drawable.ic_mobile_test) { viewLifecycleOwner.lifecycleScope.launch { val ids=withContext(Dispatchers.IO) { SagerDatabase.proxyDao.getByGroup(group.id).map { it.id }.toLongArray() };testMenu(ids,group.displayName(),group.id,true) } }
+        entry(ru("Тест выходного IP"), R.drawable.ic_mobile_globe) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val ids = withContext(Dispatchers.IO) { ProfileManager.memberIds(group.id) }
+                if (ids.isEmpty()) return@launch
+                if (!TestSessionClient.startProfiles(TestSpec.KIND_IP, ids, group.id)) {
+                    Toast.makeText(requireContext(), R.string.profiles_test_busy, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        entry(ru("Спидтест"), R.drawable.ic_baseline_speed_24) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val ids = withContext(Dispatchers.IO) { ProfileManager.memberIds(group.id) }
+                if (ids.isEmpty()) return@launch
+                confirmSpeedTest(ids, group.id)
+            }
+        }
         entry(getString(R.string.service_check), R.drawable.ic_baseline_check_circle_24) {
             viewLifecycleOwner.lifecycleScope.launch {
                 val ids = withContext(Dispatchers.IO) { ProfileManager.memberIds(group.id) }
@@ -2318,12 +2419,18 @@ class MobileHomeFragment : ToolbarFragment() {
                 client.newCall(request).execute().use { resp ->
                     if (resp.isSuccessful) {
                         val text = resp.body?.string().orEmpty()
-                        val ip = org.json.JSONObject(text).optString("ip", "").trim()
+                        val json = org.json.JSONObject(text)
+                        val ip = json.optString("ip", "").trim()
                         if (ip.isNotEmpty()) {
-                            cachedExitIp = ip
+                            val cc = json.optString("country_code", "").ifBlank {
+                                json.optString("country", "")
+                            }.trim().uppercase()
+                            val flag = countryCodeToFlag(cc)
+                            val formatted = if (flag.isNotEmpty()) "$flag $ip" else ip
+                            cachedExitIp = formatted
                             cachedExitIpAt = now
                             cachedExitProfileId = pid
-                            return ip
+                            return formatted
                         }
                     }
                 }
@@ -2331,5 +2438,12 @@ class MobileHomeFragment : ToolbarFragment() {
             }
         }
         return null
+    }
+
+    private fun countryCodeToFlag(code: String): String {
+        if (code.length != 2 || !code[0].isLetter() || !code[1].isLetter()) return ""
+        val first = Character.toChars(0x1F1E6 + (code[0] - 'A'))
+        val second = Character.toChars(0x1F1E6 + (code[1] - 'A'))
+        return String(first) + String(second)
     }
 }

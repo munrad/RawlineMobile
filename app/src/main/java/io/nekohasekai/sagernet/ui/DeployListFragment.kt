@@ -48,6 +48,7 @@ class DeployListFragment : Fragment() {
         // The list in memory is there at once; the stored one then redraws it only when it differs.
         shown = null
         DeployStore.cached()?.let { all -> render(all.filter { it.kind == kind && !it.isEmptyDraft() }) }
+            ?: render(emptyList())
         return ScrollView(requireContext()).apply {
             setBackgroundColor(MobilePalette.screen); isVerticalScrollBarEnabled = false
             addView(body); applyListInsets()

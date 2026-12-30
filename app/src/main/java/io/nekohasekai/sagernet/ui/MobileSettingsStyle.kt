@@ -76,9 +76,15 @@ object MobileSettingsStyle {
         list.addItemDecoration(object: RecyclerView.ItemDecoration() {
             override fun getItemOffsets(outRect: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
                 val position=parent.getChildAdapterPosition(view)
-                val category=position>=0 && (parent.adapter as? PreferenceGroupAdapter)?.getItem(position) is PreferenceCategory
-                outRect.top=if(category && position>0) (2*density).toInt() else 0
-                outRect.bottom=((if(category) 2 else 6)*density).toInt()
+                val pref = if (position >= 0) (parent.adapter as? PreferenceGroupAdapter)?.getItem(position) else null
+                val category = pref is PreferenceCategory
+                val note = !category && pref?.isSelectable == false && pref.widgetLayoutResource == 0 && pref.icon == null
+                outRect.top = if (category && position > 0) (12 * density).toInt() else 0
+                outRect.bottom = ((when {
+                    category -> 4
+                    note -> 8
+                    else -> 6
+                }) * density).toInt()
             }
         })
         val styledBackgrounds = java.util.WeakHashMap<View, android.graphics.drawable.Drawable>()
@@ -101,8 +107,19 @@ object MobileSettingsStyle {
             if(category || note) {
                 view.minimumHeight=0
                 // A note's text starts where the headings do, not at the edge of the cards.
-                val side=if(note) (16*density).toInt() else 0
-                view.setPaddingRelative(if(note) side else view.paddingStart,(4*density).toInt(),if(note) side else view.paddingEnd,(2*density).toInt())
+                val side = (16 * density).toInt()
+                view.setPaddingRelative(side, (4 * density).toInt(), side, (4 * density).toInt())
+                if (category) {
+                    view.findViewById<TextView>(android.R.id.title)?.let { titleView ->
+                        titleView.setPaddingRelative(titleView.paddingStart, 0, titleView.paddingEnd, 0)
+                        (titleView.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
+                            if (lp.topMargin != 0) {
+                                lp.topMargin = 0
+                                titleView.layoutParams = lp
+                            }
+                        }
+                    }
+                }
             } else {
                 view.minimumHeight=(56*density).toInt()
                 view.setPaddingRelative((14*density).toInt(),(8*density).toInt(),(12*density).toInt(),(8*density).toInt())

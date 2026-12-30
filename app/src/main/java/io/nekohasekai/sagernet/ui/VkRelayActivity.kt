@@ -188,7 +188,11 @@ class VkRelayActivity : ThemedActivity() {
                 // Outside the settings this screen has its own window: the list opens in it.
                 setOnPreferenceClickListener {
                     if(parentFragment is SettingsFragment) false else {
-                        parentFragmentManager.beginTransaction().replace((requireView().parent as android.view.View).id,DeployListFragment().apply { arguments=Bundle().apply { putString("kind",kind) } }).addToBackStack(null).commit();true
+                        parentFragmentManager.beginTransaction()
+                            .setReorderingAllowed(true)
+                            .setCustomAnimations(R.anim.settings_enter, R.anim.settings_exit, R.anim.settings_pop_enter, R.anim.settings_pop_exit)
+                            .replace((requireView().parent as android.view.View).id,DeployListFragment().apply { arguments=Bundle().apply { putString("kind",kind) } })
+                            .addToBackStack(null).commit();true
                     }
                 }
             })
@@ -206,7 +210,11 @@ class VkRelayActivity : ThemedActivity() {
                 extras.putString("kind",protocol.kind)
                 setOnPreferenceClickListener {
                     if(parentFragment is SettingsFragment) false else {
-                        parentFragmentManager.beginTransaction().replace((requireView().parent as android.view.View).id,RelayImportDefaultsFragment().apply { arguments=Bundle().apply { putString("kind",protocol.kind) } }).addToBackStack(null).commit();true
+                        parentFragmentManager.beginTransaction()
+                            .setReorderingAllowed(true)
+                            .setCustomAnimations(R.anim.settings_enter, R.anim.settings_exit, R.anim.settings_pop_enter, R.anim.settings_pop_exit)
+                            .replace((requireView().parent as android.view.View).id,RelayImportDefaultsFragment().apply { arguments=Bundle().apply { putString("kind",protocol.kind) } })
+                            .addToBackStack(null).commit();true
                     }
                 }
             })

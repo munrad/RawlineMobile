@@ -143,6 +143,7 @@
                             android:layout_height="wrap_content"
                             android:gravity="end"
                             android:minWidth="56dp"
+                            android:paddingStart="8dp"
                             android:text="@string/scan_column_node"
                             android:textAppearance="?attr/textAppearanceCaption"
                             android:textColor="?android:attr/textColorSecondary" />
@@ -151,7 +152,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:gravity="end"
-                            android:minWidth="64dp"
+                            android:minWidth="74dp"
+                            android:paddingStart="10dp"
                             android:text="@string/scan_column_latency"
                             android:textAppearance="?attr/textAppearanceCaption"
                             android:textColor="?android:attr/textColorSecondary" />
@@ -161,7 +163,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:gravity="end"
-                            android:minWidth="64dp"
+                            android:minWidth="68dp"
+                            android:paddingStart="10dp"
                             android:text="@string/scan_column_loss"
                             android:textAppearance="?attr/textAppearanceCaption"
                             android:textColor="?android:attr/textColorSecondary" />

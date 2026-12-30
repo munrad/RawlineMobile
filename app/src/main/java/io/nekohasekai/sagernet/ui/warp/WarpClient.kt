@@ -267,7 +267,8 @@ object WarpClient {
             val identity = identities[tunnel] ?: run {
                 progress(ru("Регистрирую WARP в Cloudflare…"))
                 try {
-                    register(tunnel, serverId).also { identities[tunnel] = it }
+                    val regServer = if (handshakeRegion.isNotBlank() && serverId <= 0L) AS_APP else serverId
+                    register(tunnel, regServer).also { identities[tunnel] = it }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
