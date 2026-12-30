@@ -46,6 +46,7 @@ import app.rawline.mobile.scan.ScanProfiles
 import app.rawline.mobile.ui.MobileAlertDialogBuilder
 import app.rawline.mobile.ui.MobileFeedback
 import app.rawline.mobile.ui.MobilePalette
+import app.rawline.mobile.ui.MobileSelector
 import app.rawline.mobile.ui.ProfileSelectActivity
 import app.rawline.mobile.ui.profile.profileSettingsIntent
 import app.rawline.mobile.ui.scan.ScanClient
