@@ -33,16 +33,24 @@ for abi in arm64-v8a armeabi-v7a x86_64; do
     mkdir -p "deployment/carriers/$abi"
     cp "$official/lib/$abi"/*.so "deployment/carriers/$abi/"
     rm "deployment/carriers/$abi/librawline.so"
+    # The one helper that comes with its symbol table: 7 MB on the device.
+    "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "deployment/carriers/$abi/libaivpn.so"
 done
 for dir in carrier-licenses routeprofiles rule-sets sb-dashboard; do
     mkdir -p "app/src/main/assets/$dir"
     cp -r "$official/assets/$dir/." "app/src/main/assets/$dir/"
 done
+# Android draws emoji with its own font; the 6 MB copy in the dashboard is dropped with its references.
+dashboard=app/src/main/assets/sb-dashboard
+rm "$dashboard"/assets/noto-color-emoji-*.woff2
+sed -i -E 's/@font-face\{[^}]*noto-color-emoji[^}]*\}//g' "$dashboard"/assets/*.css
+sed -i -E 's/\{[^{}]*noto-color-emoji[^{}]*\},?//g' "$dashboard/sw.js"
+if grep -rl noto-color-emoji "$dashboard"; then echo "The dashboard still refers to the emoji font"; exit 1; fi
 
 if [ ! -x "$work/go/bin/go" ]; then curl -fsSL https://go.dev/dl/go1.27.2.linux-amd64.tar.gz | tar xz -C "$work"; fi
 export GOPATH=$work/gopath GOCACHE=$work/gocache GOFLAGS=-modcacherw PATH=$work/go/bin:$work/gopath/bin:$PATH
 
-if [ ! -s deployment/psiphon/x86_64/SHA256SUMS ]; then GOTOOLCHAIN=go1.27.4 bash scripts/build_psiphon.sh; fi
+if [ ! -s deployment/psiphon/x86_64/SHA256SUMS ]; then bash scripts/build_psiphon.sh; fi
 for abi in arm64-v8a armeabi-v7a x86_64; do
     cp "deployment/psiphon/$abi/libpsiphon.so" "deployment/carriers/$abi/"
     cp "deployment/psiphon/$abi/Psiphon-LICENSE" "app/src/main/assets/carrier-licenses/$abi/"
