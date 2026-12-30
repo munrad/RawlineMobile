@@ -24,6 +24,8 @@ object MobileSettingsStyle {
         val muted=MobilePalette.muted
         val accent=MobilePalette.accent(root.context)
         val material=MobileStyle.material
+        fun hue(preference: androidx.preference.Preference?)=if(material && fragment is SettingsPreferenceFragment) MobileSettingsHue.of(preference?.key) else null
+        fun startsGroup(preference: androidx.preference.Preference?)=hue(preference)!=null && MobileSettingsHue.starts(preference?.key)
         fun compact(group: androidx.preference.PreferenceGroup) {
             for (i in 0 until group.preferenceCount) {
                 val preference = group.getPreference(i)
@@ -42,6 +44,7 @@ object MobileSettingsStyle {
                         preference.key=="qmobileTun" -> app.rawline.mobile.R.drawable.ic_mobile_tun
                         preference.key=="qmobileCore" -> app.rawline.mobile.R.drawable.ic_mobile_core
                         preference.key=="settingsBackup" -> app.rawline.mobile.R.drawable.ic_mobile_backup
+                        material && preference.key=="qmobileAbout" -> app.rawline.mobile.R.drawable.ic_mobile_info
                         preference.fragment?.contains("UpdateSettings")==true -> app.rawline.mobile.R.drawable.ic_mobile_update
                         preference.fragment?.contains("Appearance")==true -> app.rawline.mobile.R.drawable.ic_mobile_style
                         preference.fragment?.contains("Testing")==true -> app.rawline.mobile.R.drawable.ic_mobile_test
@@ -77,8 +80,9 @@ object MobileSettingsStyle {
         list.addItemDecoration(object: RecyclerView.ItemDecoration() {
             override fun getItemOffsets(outRect: android.graphics.Rect, view: View, parent: RecyclerView, state: RecyclerView.State) {
                 val position=parent.getChildAdapterPosition(view)
-                val category=position>=0 && (parent.adapter as? PreferenceGroupAdapter)?.getItem(position) is PreferenceCategory
-                outRect.top=if(category && position>0) (2*density).toInt() else 0
+                val row=if(position>=0) (parent.adapter as? PreferenceGroupAdapter)?.getItem(position) else null
+                val category=row is PreferenceCategory
+                outRect.top=((if(category && position>0) (if(material) 14 else 2) else if(startsGroup(row)) 14 else 0)*density).toInt()
                 outRect.bottom=((if(category) 2 else if(material) MobileSegment.GAP_DP else 6)*density).toInt()
             }
         })
@@ -113,8 +117,9 @@ object MobileSettingsStyle {
                 val side=if(note) (16*density).toInt() else 0
                 view.setPaddingRelative(if(note) side else view.paddingStart,(4*density).toInt(),if(note) side else view.paddingEnd,(2*density).toInt())
             } else {
-                view.minimumHeight=(56*density).toInt()
-                view.setPaddingRelative((14*density).toInt(),(8*density).toInt(),(12*density).toInt(),(8*density).toInt())
+                // Material You: the paddings of the system settings.
+                view.minimumHeight=((if(material) 64 else 56)*density).toInt()
+                view.setPaddingRelative(((if(material) 16 else 14)*density).toInt(),((if(material) 12 else 8)*density).toInt(),((if(material) 16 else 12)*density).toInt(),((if(material) 12 else 8)*density).toInt())
             }
             val oldCopy=view.findViewWithTag<View>("socks-copy")
             (oldCopy?.parent as? android.view.ViewGroup)?.removeView(oldCopy)
@@ -138,7 +143,8 @@ object MobileSettingsStyle {
             view.background=if(!category && !warning && !note && !plain) {
                 if(material) MobileSegment {
                     val place=list.getChildAdapterPosition(view)
-                    !grouped(place-1) to !grouped(place+1)
+                    fun opens(at: Int)=(list.adapter as? PreferenceGroupAdapter)?.let { if(at in 0 until it.itemCount) startsGroup(it.getItem(at)) else false } == true
+                    (!grouped(place-1) || opens(place)) to (!grouped(place+1) || opens(place+1))
                 } else MobilePalette.rowShape(root.context)
             } else android.graphics.drawable.GradientDrawable().apply {
                 setColor(if(note || plain) Color.TRANSPARENT else if(category || warning) background else surface)
@@ -155,14 +161,15 @@ object MobileSettingsStyle {
                 visibility=if(preference?.icon!=null) View.VISIBLE else View.GONE
                 imageTintList=if((preference?.key == "vkRelayAccount" && preference.icon is androidx.core.graphics.drawable.RoundedBitmapDrawable) || preference?.key?.startsWith("warpProfile") == true) null
                     // A solid mark would stand out among the outlined icons.
-                    else android.content.res.ColorStateList.valueOf(if(preference?.key?.startsWith("qmobileVk")==true && !MobileStyle.pastel) androidx.core.graphics.ColorUtils.blendARGB(MobilePalette.text,MobilePalette.muted,.5f)
-                        else if(material) MobilePalette.role(app.rawline.mobile.R.color.m3_on_secondary_container) else accent)
+                    else android.content.res.ColorStateList.valueOf(if(preference?.key?.startsWith("qmobileVk")==true && !MobileStyle.pastel && !material) androidx.core.graphics.ColorUtils.blendARGB(MobilePalette.text,MobilePalette.muted,.5f)
+                        else if(material) hue(preference)?.ink ?: MobilePalette.role(app.rawline.mobile.R.color.m3_on_secondary_container) else accent)
                 // Each icon in its own small plate.
-                layoutParams=layoutParams.apply { width=(38*density).toInt(); height=(38*density).toInt() }
+                val plate=((if(material) 40 else 38)*density).toInt()
+                layoutParams=layoutParams.apply { width=plate; height=plate }
                 setPadding((8*density).toInt(),(8*density).toInt(),(8*density).toInt(),(8*density).toInt())
                 this.background=android.graphics.drawable.GradientDrawable().apply {
-                    setColor(if(material) MobilePalette.role(app.rawline.mobile.R.color.m3_secondary_container) else MobilePalette.well)
-                    cornerRadius=(if(material) 19 else 12)*density
+                    setColor(if(material) hue(preference)?.plate ?: MobilePalette.role(app.rawline.mobile.R.color.m3_secondary_container) else MobilePalette.well)
+                    cornerRadius=(if(material) 20 else 12)*density
                 }
             }
             view.findViewById<TextView>(android.R.id.title)?.apply {
@@ -171,7 +178,7 @@ object MobileSettingsStyle {
                 if(!material) setTypeface(typeface,Typeface.BOLD)
                 isSingleLine=false;maxLines=Int.MAX_VALUE;ellipsize=null
             }
-            view.findViewById<TextView>(android.R.id.summary)?.apply { setTextColor(dimmedWhenDisabled(muted));textSize=13f }
+            view.findViewById<TextView>(android.R.id.summary)?.apply { setTextColor(dimmedWhenDisabled(muted));textSize=if(material) 14f else 13f }
             if(preference?.key == "sharingAddresses") view.findViewById<TextView>(android.R.id.summary)?.apply {
                 minLines=2; maxLines=2; ellipsize=android.text.TextUtils.TruncateAt.END
             } else if(oldKey == "sharingAddresses") view.findViewById<TextView>(android.R.id.summary)?.apply {

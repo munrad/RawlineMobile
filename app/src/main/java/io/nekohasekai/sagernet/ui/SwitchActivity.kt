@@ -42,7 +42,7 @@ class SwitchActivity : ThemedActivity(R.layout.layout_current_connections) {
         val toolbar = findViewById<Toolbar>(R.id.toolbar)
         toolbar.setTitle(R.string.action_switch)
         toolbar.setNavigationIcon(R.drawable.baseline_arrow_back_24)
-        toolbar.navigationIcon?.setTint(MobilePalette.text)
+        toolbar.navigationIcon?.setTint(MobilePalette.navigation)
         toolbar.setNavigationOnClickListener { finish() }
 
         val oldList = findViewById<View>(R.id.current_connection_list)

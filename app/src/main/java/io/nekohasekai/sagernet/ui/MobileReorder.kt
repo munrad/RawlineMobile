@@ -6,6 +6,7 @@ import android.view.HapticFeedbackConstants
 import android.view.View
 import android.widget.LinearLayout
 import android.view.ViewGroup
+import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.core.view.doOnPreDraw
 
 /** Reorder existing views in place. No database/render notifications until the gesture finishes. */
@@ -24,6 +25,10 @@ internal class MobileReorder(
     var movable=false
     private var source: View?=null
     private var keyHandle: View? = null
+    /** Android 13 and later give Back to the window and not to the key listener. */
+    private val keyBack = object : androidx.activity.OnBackPressedCallback(true) {
+        override fun handleOnBackPressed() = finish(true)
+    }
     private var original=emptyList<View>()
     private var accepted=false
     private var transferred=false
@@ -152,6 +157,7 @@ internal class MobileReorder(
 
     private fun keyMove(handle: View, item: View) {
         keyHandle = handle
+        handle.findViewTreeOnBackPressedDispatcherOwner()?.onBackPressedDispatcher?.addCallback(keyBack)
         original=children()
         source=item;accepted=false;transferred=false
         active(true)
@@ -320,6 +326,7 @@ internal class MobileReorder(
     fun prune() { ids.keys.retainAll(children().toSet()) }
 
     private fun finish(commit: Boolean) {
+        keyBack.remove()
         val item=source ?: return
         keyHandle?.let { bindKeyStart(it, item) }
         keyHandle = null

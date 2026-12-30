@@ -34,26 +34,29 @@ class MobileAlertDialogBuilder(context: Context) : MaterialAlertDialogBuilder(
             }
         }
 
+        /** Material You's buttons have their colours from the theme: one filled, the others outlined. */
+        fun tintButtons(dialog: androidx.appcompat.app.AlertDialog) {
+            if (MobileStyle.material) return
+            val colors=android.content.res.ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled),intArrayOf()),
+                intArrayOf(MobilePalette.muted,MobilePalette.accent(dialog.context)))
+            for(which in listOf(-1,-2,-3)) dialog.getButton(which)?.setTextColor(colors)
+        }
+
         fun style(dialog: androidx.appcompat.app.AlertDialog) {
             val density = dialog.context.resources.displayMetrics.density
             val surface = GradientDrawable().apply {
                 setColor(MobilePalette.frosted)
                 cornerRadius = MobilePalette.cardDp * density
-                setStroke(1, MobilePalette.outline)
+                if (!MobileStyle.material) setStroke(1, MobilePalette.outline)
             }
             dialog.window?.setBackgroundDrawable(InsetDrawable(surface, (24 * density).toInt()))
             dialog.window?.let { MobileScreenMotion.fullFrameRate(it);MobileFocusRing.attach(it) }
             dialog.window?.let { window ->
-                window.setWindowAnimations(app.rawline.mobile.R.style.MobileDialogSoft)
-                window.setDimAmount(MobilePalette.windowDim)
-                if (android.os.Build.VERSION.SDK_INT >= 31) {
-                    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    window.attributes = window.attributes.apply { blurBehindRadius = (MobilePalette.BLUR_DP * density).toInt() }
-                }
+                // Material You: the system's own dialog animation.
+                window.setWindowAnimations(if (MobileStyle.material) android.R.style.Animation_Dialog else app.rawline.mobile.R.style.MobileDialogSoft)
+                MobilePalette.veil(window)
             }
-            val colors=android.content.res.ColorStateList(arrayOf(intArrayOf(-android.R.attr.state_enabled),intArrayOf()),
-                intArrayOf(MobilePalette.muted,MobilePalette.accent(dialog.context)))
-            for(which in listOf(-1,-2,-3)) dialog.getButton(which)?.setTextColor(colors)
+            tintButtons(dialog)
             fun styleContents(view: android.view.View) {
                 if (view is android.widget.AbsListView || view is androidx.core.widget.NestedScrollView || view is android.widget.ScrollView) {
                     MobilePalette.showScrollIndicator(view)

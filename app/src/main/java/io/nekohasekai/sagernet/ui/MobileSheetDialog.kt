@@ -19,6 +19,28 @@ class MobileSheetDialog(context: Context) : BottomSheetDialog(context) {
         super.dismiss()
     }
 
+    // Material 3's sheet draws in a little under the back gesture.
+    private val backPreview = object : androidx.activity.OnBackPressedCallback(true) {
+        private fun sheet() = findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+        override fun handleOnBackProgressed(backEvent: androidx.activity.BackEventCompat) {
+            if (!MobileStyle.material || !MobileMotion.enabled()) return
+            sheet()?.apply {
+                if (width == 0) return
+                val amount = MobileMotion.screen.getInterpolation(backEvent.progress)
+                pivotX = width / 2f; pivotY = height.toFloat()
+                scaleX = 1f - 48 * resources.displayMetrics.density / width * amount
+                scaleY = 1f - 24 * resources.displayMetrics.density / height * amount
+            }
+        }
+        override fun handleOnBackCancelled() { sheet()?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(200)?.start() }
+        override fun handleOnBackPressed() {
+            isEnabled = false
+            onBackPressedDispatcher.onBackPressed()
+            isEnabled = true
+        }
+    }
+    init { onBackPressedDispatcher.addCallback(this, backPreview) }
+
     private fun scrollWithSheet(view: View) {
         if (view is android.widget.ScrollView || view is androidx.core.widget.NestedScrollView) {
             view.isNestedScrollingEnabled = true
@@ -45,7 +67,7 @@ class MobileSheetDialog(context: Context) : BottomSheetDialog(context) {
                 // Rounded on top only: the lower edge lies below the screen, with no line along it.
                 val radius=MobilePalette.cardDp*resources.displayMetrics.density
                 val frost=android.graphics.drawable.InsetDrawable(GradientDrawable().apply {
-                    setColor(MobilePalette.frosted);cornerRadius=radius;setStroke(1,MobilePalette.outline)
+                    setColor(MobilePalette.frosted);cornerRadius=radius;if(!MobileStyle.material) setStroke(1,MobilePalette.outline)
                 },0,0,0,-radius.toInt())
                 // The behaviour puts its own grey, square-cornered shape back on every layout.
                 addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
@@ -54,7 +76,7 @@ class MobileSheetDialog(context: Context) : BottomSheetDialog(context) {
             }
         }
         window?.let { window ->
-            window.setDimAmount(MobilePalette.windowDim)
+            MobilePalette.veil(window)
             // Under the sheet: the theme's coloured bar would show as a stripe along the bottom.
             // Android 7 has only white buttons: on a light sheet they need a dark bar.
             window.navigationBarColor=when {
@@ -65,11 +87,7 @@ class MobileSheetDialog(context: Context) : BottomSheetDialog(context) {
             androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars=MobilePalette.light
             if (android.os.Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced=false
         }
-        if (android.os.Build.VERSION.SDK_INT >= 31) window?.let { window ->
-            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            window.attributes = window.attributes.apply { blurBehindRadius = (MobilePalette.BLUR_DP * context.resources.displayMetrics.density).toInt() }
-        }
-        window?.setWindowAnimations(app.rawline.mobile.R.style.MobileSheetSoft)
+        window?.setWindowAnimations(if (MobileStyle.material) app.rawline.mobile.R.style.MobileSheetMaterial else app.rawline.mobile.R.style.MobileSheetSoft)
     }
 
     companion object {

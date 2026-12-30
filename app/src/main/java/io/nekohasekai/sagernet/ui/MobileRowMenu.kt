@@ -49,8 +49,8 @@ class MobileRowMenu(private val context: Context) {
         val content = MobilePalette.insetPopupScroller(scroll)
         val popup = PopupWindow(content, minOf(metrics.widthPixels - dp(32), dp(320)),
             ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
-            setBackgroundDrawable(androidx.core.content.ContextCompat.getDrawable(context, R.drawable.bg_popup_menu))
-            animationStyle = R.style.PopupMenuAnimation
+            setBackgroundDrawable(MobilePalette.popupShape(context))
+            animationStyle = MobileScreenMotion.popup
             elevation = dp(8).toFloat()
         }
         val frame = android.graphics.Rect().also { anchor.getWindowVisibleDisplayFrame(it) }

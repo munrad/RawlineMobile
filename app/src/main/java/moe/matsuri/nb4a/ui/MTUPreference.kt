@@ -48,7 +48,7 @@ class MTUPreference @JvmOverloads constructor(
                     input.error=context.getString(R.string.qmobile_mtu_range)
                 } else { save(mtu.toString()); dialog.dismiss() }
             }
-            for(button in listOf(-1,-2)) dialog.getButton(button).setTextColor(app.rawline.mobile.ui.MobilePalette.accent(context))
+            MobileAlertDialogBuilder.tintButtons(dialog)
         }
         dialog.show()
     }

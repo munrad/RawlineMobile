@@ -186,7 +186,7 @@ object Theme {
         if (usingMonetTheme()) {
             return false
         }
-        return !MobileStyle.pastel && (DataStore.appTheme == WHITE || MobileStyle.new) && !usingNightMode()
+        return !MobileStyle.pastel && !MobileStyle.material && (DataStore.appTheme == WHITE || MobileStyle.new) && !usingNightMode()
     }
 
     var currentNightMode = -1

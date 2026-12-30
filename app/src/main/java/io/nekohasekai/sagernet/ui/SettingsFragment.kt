@@ -18,9 +18,15 @@ import app.rawline.mobile.widget.applyListInsets
 class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
     PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
 
-    private val backCallback = object : OnBackPressedCallback(false) {
-        override fun handleOnBackPressed() = back()
-    }
+    private val backCallback: OnBackPressedCallback = MobileScreenMotion.BackPreview(false, ::shrinkingScreen, ::back)
+
+    private var shownDepth = 0
+
+    /** What the back gesture takes away: the open sub-screen, or all the settings when home is behind it. */
+    private fun shrinkingScreen(): Pair<View?, View?> =
+        if (arguments?.getString(ARG_SCREEN) != null && childFragmentManager.backStackEntryCount == 1)
+            view to (activity as? MainActivity)?.homeBehind()
+        else childFragmentManager.findFragmentById(R.id.settings)?.view to null
 
     /** A sub-screen opened straight from a home tile goes back to the home screen, not to the settings root. */
     private fun back() {
@@ -43,7 +49,7 @@ class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
     private val listInsets = object : FragmentManager.FragmentLifecycleCallbacks() {
         override fun onFragmentStarted(fm: FragmentManager, f: Fragment) {
             val dialog=(f as? androidx.fragment.app.DialogFragment)?.dialog as? androidx.appcompat.app.AlertDialog ?: return
-            for(id in listOf(-1,-2,-3)) dialog.getButton(id)?.setTextColor(MobilePalette.accent(requireContext()))
+            MobileAlertDialogBuilder.tintButtons(dialog)
         }
         override fun onFragmentViewCreated(fm: FragmentManager, f: Fragment, v: View, savedInstanceState: Bundle?) {
             (f as? PreferenceFragmentCompat)?.listView?.applyListInsets()
@@ -123,16 +129,18 @@ class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
         val toolbar = toolbar ?: return
         toolbar.setBackgroundColor(MobilePalette.toolbar)
         toolbar.setTitleTextColor(MobilePalette.text)
-        toolbar.navigationIcon?.setTint(MobilePalette.text)
+        toolbar.navigationIcon?.setTint(MobilePalette.navigation)
         val nested = childFragmentManager.backStackEntryCount > 0
         backCallback.isEnabled = nested
         val current = childFragmentManager.findFragmentById(R.id.settings)
         val screenTitle = current?.arguments?.getCharSequence(SettingsScreenFragment.ARG_TITLE)
-        toolbar.title = when {
+        val depth = childFragmentManager.backStackEntryCount
+        MobileScreenMotion.title(toolbar, when {
             !nested -> getString(R.string.settings)
             !screenTitle.isNullOrBlank() -> screenTitle
             else -> (current as? PreferenceFragmentCompat)?.preferenceScreen?.title ?: getString(R.string.settings)
-        }
+        }, forward = depth > shownDepth)
+        shownDepth = depth
         if (nested) {
             toolbar.setNavigationIcon(R.drawable.baseline_arrow_back_24)
             toolbar.setNavigationContentDescription(R.string.navigation_back)
@@ -144,9 +152,9 @@ class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
                 requireActivity().onBackPressedDispatcher.onBackPressed()
             }
         }
-        toolbar.navigationIcon?.setTint(MobilePalette.text)
+        toolbar.navigationIcon?.setTint(MobilePalette.navigation)
         // White theme: the toolbar is white, so the navigation icon turns dark
-        if (MobilePalette.light) {
+        if (MobilePalette.light && !MobileStyle.material) {
             toolbar.navigationIcon?.setTint(ContextCompat.getColor(requireContext(), R.color.black))
         }
     }

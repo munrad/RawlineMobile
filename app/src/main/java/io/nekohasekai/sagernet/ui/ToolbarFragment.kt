@@ -31,7 +31,7 @@ open class ToolbarFragment : Fragment {
         toolbar?.setTitleTextColor(MobilePalette.text)
         toolbar?.setNavigationIcon(R.drawable.baseline_arrow_back_24)
         toolbar?.setNavigationContentDescription(R.string.navigation_back)
-        toolbar?.navigationIcon?.setTint(MobilePalette.text)
+        toolbar?.navigationIcon?.setTint(MobilePalette.navigation)
         // White theme: the toolbar is white, so the menu, title and navigation icon turn dark
         if (Theme.isWhiteTheme()) {
             toolbar?.apply {

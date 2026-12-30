@@ -14,7 +14,7 @@ class ToolsFragment : ToolbarFragment(R.layout.layout_tools) {
             setTitle(R.string.settings_backup)
             setBackgroundColor(MobilePalette.toolbar)
             setTitleTextColor(MobilePalette.text)
-            navigationIcon?.setTint(MobilePalette.text)
+            navigationIcon?.setTint(MobilePalette.navigation)
         }
 
         // A recreated screen keeps its Backup page; a backup opened from outside (BackupEntry) opens its restore dialog.

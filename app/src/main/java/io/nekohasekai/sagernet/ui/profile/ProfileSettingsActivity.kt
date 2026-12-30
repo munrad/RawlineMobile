@@ -13,7 +13,6 @@ import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.widget.Toast
-import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.LayoutRes
 import androidx.appcompat.app.AlertDialog
@@ -151,7 +150,6 @@ abstract class ProfileSettingsActivity<T : Outbound>(
             setDisplayHomeAsUpEnabled(true)
             setHomeAsUpIndicator(R.drawable.ic_navigation_close)
         }
-        onBackPressedDispatcher.addCallback(this, unsavedChangesCallback)
 
         if (savedInstanceState == null) {
             val editingId = intent.getLongExtra(EXTRA_PROFILE_ID, 0L)
@@ -418,10 +416,6 @@ abstract class ProfileSettingsActivity<T : Outbound>(
     override fun onOptionsItemSelected(item: MenuItem) = child.onOptionsItemSelected(item)
 
     /** Only the apply check saves; the cross and back leave the profile as it was. */
-    private val unsavedChangesCallback = object : OnBackPressedCallback(true) {
-        override fun handleOnBackPressed() = finish()
-    }
-
     override fun onSupportNavigateUp(): Boolean {
         finish()
         return true

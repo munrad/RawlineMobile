@@ -1,6 +1,4 @@
-<animated-selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@+id/m3_switch_on" android:state_checked="true" android:drawable="@drawable/m3_switch_thumb_on" />
-    <item android:id="@+id/m3_switch_off" android:drawable="@drawable/m3_switch_thumb_off" />
-    <transition android:fromId="@id/m3_switch_off" android:toId="@id/m3_switch_on" android:drawable="@drawable/m3_switch_thumb_grow" />
-    <transition android:fromId="@id/m3_switch_on" android:toId="@id/m3_switch_off" android:drawable="@drawable/m3_switch_thumb_shrink" />
-</animated-selector>
+<!-- A switch is at least two thumbs wide; the padding lets the 32 dp drawable count as 20. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android" android:paddingLeft="6dp" android:paddingRight="6dp" android:paddingMode="stack">
+    <item android:drawable="@drawable/m3_switch_thumb_states" />
+</layer-list>

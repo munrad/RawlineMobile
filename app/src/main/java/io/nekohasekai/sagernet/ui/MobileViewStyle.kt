@@ -14,9 +14,14 @@ object MobileViewStyle {
         if(root is MaterialCardView) {
             root.setCardBackgroundColor(MobilePalette.surface)
             root.strokeColor=MobilePalette.outline
-            root.strokeWidth=1
+            root.strokeWidth=if(MobileStyle.material) 0 else 1
         }
-        if(root is TextView) root.setTextColor(MobilePalette.text)
+        if(root is TextView) {
+            root.setTextColor(MobilePalette.text)
+            // Titles over Material You rows are of medium weight at most.
+            if(MobileStyle.material && root.typeface?.isBold == true)
+                root.typeface=android.graphics.Typeface.create("sans-serif-medium",android.graphics.Typeface.NORMAL)
+        }
         if(root is ImageView) root.imageTintList=ColorStateList.valueOf(MobilePalette.accent(root.context))
         // Chips and switches answer a touch themselves; a second ripple left a grey stain over half of a chip.
         if(root.isClickable && root !is MaterialCardView && root !is android.widget.EditText && root !is android.widget.CompoundButton) MobileFeedback.apply(root)

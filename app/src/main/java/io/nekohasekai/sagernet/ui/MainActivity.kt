@@ -210,7 +210,10 @@ class MainActivity : ThemedActivity(),
         } else {
             currentMainFragment = restored as? ToolbarFragment
         }
-        onBackPressedDispatcher.addCallback {
+        val back = MobileScreenMotion.BackPreview(true, {
+            if (binding.drawerLayout.isDrawerOpen(androidx.core.view.GravityCompat.START)) null to null
+            else supportFragmentManager.findFragmentById(R.id.fragment_holder)?.view.takeIf { supportFragmentManager.backStackEntryCount > 0 } to homeBehind()
+        }) {
             val settings = supportFragmentManager.findFragmentById(R.id.fragment_holder) as? SettingsFragment
             if (settings != null && settings.childFragmentManager.backStackEntryCount > 0) {
                 settings.childFragmentManager.popBackStack()
@@ -223,6 +226,23 @@ class MainActivity : ThemedActivity(),
             } else {
                 displayFragmentWithId(homeId)
             }
+        }
+        onBackPressedDispatcher.addCallback(this, back)
+        // From home the system itself goes to the launcher, with its own animation under the finger (Android 12 keeps the
+        // task then, as moveTaskToBack does).
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            fun sync() {
+                back.isEnabled = binding.drawerLayout.isDrawerOpen(androidx.core.view.GravityCompat.START) ||
+                    supportFragmentManager.backStackEntryCount > 0 || !isHome(supportFragmentManager.findFragmentById(R.id.fragment_holder))
+            }
+            supportFragmentManager.addOnBackStackChangedListener(::sync)
+            supportFragmentManager.registerFragmentLifecycleCallbacks(object : androidx.fragment.app.FragmentManager.FragmentLifecycleCallbacks() {
+                override fun onFragmentStarted(manager: androidx.fragment.app.FragmentManager, fragment: androidx.fragment.app.Fragment) = sync()
+            }, false)
+            binding.drawerLayout.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+                override fun onDrawerOpened(drawerView: View) = sync()
+                override fun onDrawerClosed(drawerView: View) = sync()
+            })
         }
 
         binding.fab.setOnClickListener { toggleService() }
@@ -458,6 +478,9 @@ class MainActivity : ThemedActivity(),
 
     val homeId get() = R.id.nav_mobile_home
     private fun isHome(fragment: Any?) = fragment is MobileHomeFragment
+    /** The home screen kept hidden right under the one open now. */
+    fun homeBehind(): View? = if (supportFragmentManager.backStackEntryCount != 1) null
+        else supportFragmentManager.fragments.firstOrNull { it is MobileHomeFragment && it.isHidden }?.view
 
     @SuppressLint("CommitTransaction")
     fun displayFragment(fragment: ToolbarFragment) {

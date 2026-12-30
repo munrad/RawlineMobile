@@ -64,6 +64,8 @@ object MobilePalette {
         light -> Color.rgb(10, 10, 11)
         else -> Color.rgb(245, 245, 247)
     }
+    /** The back arrow of a toolbar. */
+    val navigation get() = if (MobileStyle.material) muted else text
     val muted get() = when {
         MobileStyle.material -> role(R.color.m3_on_surface_variant)
         MobileStyle.pastel && light -> Color.rgb(110, 108, 136)
@@ -92,8 +94,15 @@ object MobilePalette {
     val screen = Color.TRANSPARENT
     /** Over content that must stay readable: notices, dialogs, sheets. */
     /** The blur behind sheets and dialogs: enough to lift them off the screen, while what is behind stays recognisable. */
-    const val BLUR_DP = 20
-    val windowDim get() = if (light) .35f else .6f
+    private const val BLUR_DP = 20
+    private val windowDim get() = if (MobileStyle.material) .32f else if (light) .35f else .6f
+    /** What lies behind a dialog or a sheet: dimmed, and blurred except in Material You, where the system does not blur it either. */
+    fun veil(window: android.view.Window) {
+        window.setDimAmount(windowDim)
+        if (android.os.Build.VERSION.SDK_INT < 31 || MobileStyle.material) return
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+        window.attributes = window.attributes.apply { blurBehindRadius = (BLUR_DP * window.context.resources.displayMetrics.density).toInt() }
+    }
     val frosted get() = when {
         MobileStyle.material -> solid
         MobileStyle.pastel && light -> Color.argb(248, 255, 250, 252)
@@ -118,7 +127,7 @@ object MobilePalette {
         }
         val density = view.resources.displayMetrics.density
         view.isVerticalScrollBarEnabled = true
-        view.isScrollbarFadingEnabled = false
+        view.isScrollbarFadingEnabled = MobileStyle.material
         view.scrollBarStyle = android.view.View.SCROLLBARS_INSIDE_INSET
         view.setVerticalScrollbarThumbDrawable(android.graphics.drawable.GradientDrawable().apply {
             setColor(muted)
@@ -128,6 +137,13 @@ object MobilePalette {
     }
 
     internal const val popupScrollVerticalInsetDp = 11
+
+    /** The ground of a popup made in code, the same as the menus of the theme have. */
+    fun popupShape(context: Context): android.graphics.drawable.Drawable? =
+        if (!MobileStyle.material) androidx.core.content.ContextCompat.getDrawable(context, R.drawable.bg_popup_menu)
+        else android.graphics.drawable.GradientDrawable().apply {
+            setColor(surface); cornerRadius = 20 * context.resources.displayMetrics.density
+        }
 
     internal fun insetPopupScroller(scroller: android.view.View): android.widget.FrameLayout =
         android.widget.FrameLayout(scroller.context).apply {

@@ -139,6 +139,15 @@ class MobileHomeFragment : ToolbarFragment() {
             }
         }
     }
+    /** The click of the system's own switches. */
+    private fun powerHaptic() {
+        if(!MobileStyle.material) return
+        power?.performHapticFeedback(when {
+            android.os.Build.VERSION.SDK_INT<34 -> android.view.HapticFeedbackConstants.CONTEXT_CLICK
+            DataStore.serviceState.canStop -> android.view.HapticFeedbackConstants.TOGGLE_OFF
+            else -> android.view.HapticFeedbackConstants.TOGGLE_ON
+        })
+    }
     private var geoSlide: android.animation.ValueAnimator? = null
     /** Appearing or leaving, the banner changes height gradually: the list under it never jumps. */
     private fun slideGeoBanner(show: Boolean) {
@@ -397,6 +406,10 @@ class MobileHomeFragment : ToolbarFragment() {
         if(MobileStyle.material) MobileSegment.row(row,if(selected) blue else null) else tile(selected)
     private fun rowGap(dp: Int) = dp(if(MobileStyle.material) MobileSegment.GAP_DP else dp)
     private fun TextView.rowTitle() { if(!MobileStyle.material) setTypeface(typeface,Typeface.BOLD) }
+    /** Material 3 titles are medium, not bold. */
+    private fun TextView.strong() {
+        if(MobileStyle.material && android.os.Build.VERSION.SDK_INT>=28) typeface=Typeface.create(typeface,500,false) else setTypeface(typeface,Typeface.BOLD)
+    }
     private fun text(value: String, size: Float = 16f, color: Int = foregroundColor) = TextView(requireContext()).apply {
         text = value; textSize = size; setTextColor(color)
         setPadding(dp(14), dp(12), dp(14), dp(12))
@@ -595,7 +608,7 @@ class MobileHomeFragment : ToolbarFragment() {
         // The card pads itself, as the rows under it do: text() padding on top set its text deeper than theirs.
         orientation=LinearLayout.VERTICAL;minimumHeight=dp(52);gravity=Gravity.CENTER_VERTICAL;setPadding(dp(16),dp(12),dp(16),dp(12));background=tile(source.providerLocked)
         val offered=source.provider.takeUnless { source.providerLocked }
-        addView(text(offered?.let { getString(R.string.qmobile_route_label_provider,it) } ?: routeText(source),15f).apply { setTypeface(typeface,Typeface.BOLD);setPadding(0,0,0,0) })
+        addView(text(offered?.let { getString(R.string.qmobile_route_label_provider,it) } ?: routeText(source),15f).apply { strong();setPadding(0,0,0,0) })
         addView(text(getString(when { source.providerLocked -> R.string.qmobile_route_locked;offered!=null -> R.string.qmobile_route_offered;else -> R.string.qmobile_route_group_hint }),12f,muted).apply { setPadding(0,dp(4),0,0) })
         if(source.provider!=null) { isFocusable=true;setOnClickListener { close();if(offered!=null) useProviderRouting(offered) else openProviderRouting() };MobileFeedback.apply(this) }
     }
@@ -931,7 +944,7 @@ class MobileHomeFragment : ToolbarFragment() {
                     })
                     // Standard: the two tiles sit in the corners.
                     if (!extended && index == 0) header.addView(FrameLayout(requireContext()).apply {
-                        homeTitle=text(getString(R.string.app_name),18f).apply { setTypeface(typeface,Typeface.BOLD); gravity=Gravity.CENTER; setPadding(0,0,0,0); maxLines=1 }
+                        homeTitle=text(getString(R.string.app_name),18f).apply { strong(); gravity=Gravity.CENTER; setPadding(0,0,0,0); maxLines=1 }
                         addView(homeTitle,FrameLayout.LayoutParams(-2,-2,Gravity.CENTER))
                     }, LinearLayout.LayoutParams(0, dp(48), 1f).apply { marginStart = dp(6); marginEnd = dp(6) })
                 }
@@ -956,7 +969,7 @@ class MobileHomeFragment : ToolbarFragment() {
                 val chipRow=if(MobileHomeLayout.chipHidden) null else LinearLayout(requireContext()).apply {
                     gravity=Gravity.CENTER_VERTICAL;setTag(R.id.home_part,"chip")
                     groupChip=text("",16f).apply {
-                        setTypeface(typeface,Typeface.BOLD);maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;gravity=Gravity.CENTER_VERTICAL
+                        strong();maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END;gravity=Gravity.CENTER_VERTICAL
                         setPadding(dp(16),0,dp(12),0);background=tile();isFocusable=true
                         val arrow=androidx.core.content.ContextCompat.getDrawable(requireContext(),R.drawable.ic_mobile_chevron)?.mutate()
                         arrow?.setBounds(0,0,dp(22),dp(22))
@@ -1019,7 +1032,7 @@ class MobileHomeFragment : ToolbarFragment() {
                     else rows.addView(power,LinearLayout.LayoutParams(-1,-2))
                     controlParent.addView(rows,LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(if(dockBottom) 2 else 10) })
                 } else {
-                power = action("") { if(!powerCovered()) { host().toggleService() } }.apply {
+                power = action("") { if(!powerCovered()) { powerHaptic(); host().toggleService() } }.apply {
                     contentDescription = getString(R.string.qmobile_connect)
                     background = MobileOrbArtwork(requireContext(), getString(R.string.qmobile_orb_idle), MobileHomeLayout.compactControl)
                     // A remote or keyboard has no ripple to show where it stands.
@@ -1050,7 +1063,8 @@ class MobileHomeFragment : ToolbarFragment() {
                             android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> 1f
                             else -> null
                         }
-                        if(artwork!=null && target!=null) {
+                        if(MobileStyle.material) { if(target!=null) orb?.press(target<1f) }
+                        else if(artwork!=null && target!=null) {
                             pressAnimator?.cancel()
                             pressAnimator=android.animation.ValueAnimator.ofFloat(artwork.pressScale,target).apply {
                                 duration=if(target<1f) 90 else 150
@@ -1532,7 +1546,7 @@ class MobileHomeFragment : ToolbarFragment() {
                     }
                     profileDrag.bind(row,swipe,profile.id)
                     if(activeProfileDrag?.draggedId==profile.id) swipe.visibility=View.INVISIBLE
-                    rows.addView(swipe,built, LinearLayout.LayoutParams(-1,-2).apply { setMargins(dp(8),0,dp(8),rowGap(3)) })
+                    rows.addView(swipe,built, LinearLayout.LayoutParams(-1,-2).apply { (if(MobileStyle.material) 0 else dp(8)).let { setMargins(it,0,it,rowGap(3)) } })
                     built++
                 }
                 // As many as reach the place the list returns to; the others follow once these are on the screen.
@@ -1932,7 +1946,7 @@ class MobileHomeFragment : ToolbarFragment() {
                 FrameLayout.LayoutParams(dp(40),dp(4),Gravity.CENTER))
         }
         body.addView(handle,LinearLayout.LayoutParams(-1,dp(48)))
-        body.addView(text(group.displayName(),18f).apply { setTypeface(typeface,Typeface.BOLD) })
+        body.addView(text(group.displayName(),18f).apply { strong() })
         fun entry(label:String,icon:Int,action:()->Unit) {
             val row=LinearLayout(requireContext()).apply { gravity=Gravity.CENTER_VERTICAL; minimumHeight=dp(56);background=rowTile(this); isFocusable=true; contentDescription=label; setOnClickListener { dialog.dismiss();action() }; MobileFeedback.apply(this) }
             row.addView(ImageView(requireContext()).apply { setImageResource(icon); imageTintList=android.content.res.ColorStateList.valueOf(blue) },LinearLayout.LayoutParams(dp(26),dp(26)).apply { marginStart=dp(14) })
@@ -2012,7 +2026,7 @@ class MobileHomeFragment : ToolbarFragment() {
     private fun searchGroup(group: ProxyGroup) {
         val dialog=MobileSheetDialog(requireContext())
         val body=LinearLayout(requireContext()).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(16),dp(16),dp(24)); setBackgroundColor(backgroundColor) }
-        body.addView(text(group.displayName(),18f).apply { setTypeface(typeface,Typeface.BOLD) })
+        body.addView(text(group.displayName(),18f).apply { strong() })
         val field=EditText(requireContext()).apply {
             hint=getString(R.string.qmobile_search_hint); isSingleLine=true; setTextColor(foregroundColor); setHintTextColor(muted)
             imeOptions=android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
@@ -2173,8 +2187,8 @@ class MobileHomeFragment : ToolbarFragment() {
             addView(rows)
         }
         val window=android.widget.PopupWindow(MobilePalette.insetPopupScroller(content),minOf(resources.displayMetrics.widthPixels-dp(32),dp(340)),ViewGroup.LayoutParams.WRAP_CONTENT,true).apply {
-            setBackgroundDrawable(androidx.core.content.ContextCompat.getDrawable(context,R.drawable.bg_popup_menu))
-            animationStyle=R.style.PopupMenuAnimation
+            setBackgroundDrawable(MobilePalette.popupShape(context))
+            animationStyle=MobileScreenMotion.popup
             elevation=dp(8).toFloat()
         }
         fun row(title: String, checked: Boolean? = null, enabled: Boolean = true, click: () -> Unit = {}) {
@@ -2234,7 +2248,7 @@ class MobileHomeFragment : ToolbarFragment() {
             gravity=Gravity.CENTER_HORIZONTAL;bottomMargin=dp(20)
         })
         body.addView(text(getString(R.string.qmobile_manual),20f).apply {
-            setTypeface(typeface,Typeface.BOLD)
+            strong()
         },LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(12) })
         val protocols=LinearLayout(requireContext()).apply {
             orientation=LinearLayout.VERTICAL;setPadding(0,0,0,dp(24))
@@ -2279,7 +2293,7 @@ class MobileHomeFragment : ToolbarFragment() {
         ).map { (type, title) -> type to getString(title) }
         for((type, title) in nativeTypes + originalTypes) {
             protocols.addView(androidx.appcompat.widget.AppCompatButton(requireContext()).apply {
-                text=title;isAllCaps=false;textSize=16f;setTypeface(typeface,Typeface.BOLD)
+                text=title;isAllCaps=false;textSize=16f;strong()
                 setTextColor(foregroundColor);background=tile();stateListAnimator=null
                 supportBackgroundTintList=null
                 gravity=Gravity.CENTER_VERTICAL or Gravity.START;includeFontPadding=false

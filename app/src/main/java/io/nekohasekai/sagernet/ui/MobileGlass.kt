@@ -50,12 +50,21 @@ class MobileGlass(val radius: Float, private val tint: Int? = null) : Drawable()
             ColorUtils.setAlphaComponent(line, rimBottom), Shader.TileMode.CLAMP)
     }
 
+    // Material 3 Expressive: a control under the finger tightens its corners.
+    private val press = if (flat != null) MobileMotion.fast(0f, ::invalidateSelf) else null
+    override fun isStateful() = press != null
+    override fun onStateChange(state: IntArray): Boolean {
+        press?.to(if (android.R.attr.state_pressed in state) 1f else 0f)
+        return false
+    }
+
     override fun draw(canvas: Canvas) {
         if (bounds.isEmpty) return
         if (flat != null) {
             paint.style = Paint.Style.FILL
             paint.color = flat
-            canvas.drawRoundRect(box, corner, corner, paint)
+            val round = corner * (1f - .5f * (press?.value ?: 0f)).coerceAtMost(1f)
+            canvas.drawRoundRect(box, round, round, paint)
             return
         }
         if (shadow != null) {
@@ -91,12 +100,20 @@ class MobileSegment(private val tint: Int? = null, private val edges: () -> Pair
     private val box = RectF()
     // Not in draw: the style is read from the database.
     private val color = fill(tint)
+    // Material 3 Expressive: the row under the finger and the chosen one round their inner corners too.
+    private val press = MobileMotion.fast(0f, ::invalidateSelf)
+    override fun isStateful() = true
+    override fun onStateChange(state: IntArray): Boolean {
+        press.to(if (android.R.attr.state_pressed in state) 1f else 0f)
+        return false
+    }
 
     override fun draw(canvas: Canvas) {
         val density = android.content.res.Resources.getSystem().displayMetrics.density
         val (first, last) = edges()
-        val top = (if (first) OUTER_DP else INNER_DP) * density
-        val bottom = (if (last) OUTER_DP else INNER_DP) * density
+        val inner = if (tint != null) ACTIVE_DP else (INNER_DP + (ACTIVE_DP - INNER_DP) * press.value).coerceAtLeast(0f)
+        val top = (if (first) OUTER_DP else inner) * density
+        val bottom = (if (last) OUTER_DP else inner) * density
         box.set(bounds)
         path.rewind()
         path.addRoundRect(box, floatArrayOf(top, top, top, top, bottom, bottom, bottom, bottom), Path.Direction.CW)
@@ -110,6 +127,7 @@ class MobileSegment(private val tint: Int? = null, private val edges: () -> Pair
     companion object {
         const val OUTER_DP = 24f
         const val INNER_DP = 4f
+        const val ACTIVE_DP = 16f
         const val GAP_DP = 2
         /** For a row of a plain column, swipeable or not: its neighbours there decide the corners. */
         fun row(view: android.view.View, tint: Int?) = MobileSegment(tint) {

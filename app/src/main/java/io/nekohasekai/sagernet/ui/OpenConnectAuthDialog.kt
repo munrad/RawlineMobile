@@ -154,8 +154,7 @@ class OpenConnectAuthDialog(private val activity: MainActivity,
         dialog = builder.create().also { alert ->
             alert.setOnCancelListener { reply(data, JSONObject(), true) }
             alert.show()
-            for (button in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEGATIVE))
-                alert.getButton(button)?.setTextColor(MobilePalette.accent(activity))
+            MobileAlertDialogBuilder.tintButtons(alert)
             if (supportedFields) alert.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val values = JSONObject()
                 answers.forEach { (key, value) -> values.put(key, value()) }

@@ -59,6 +59,7 @@
         android:autoRevokePermissions="allowed"
         android:banner="@drawable/tv_banner"
         android:dataExtractionRules="@xml/backup_rules"
+        android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="@xml/backup_descriptor"
         android:fullBackupOnly="true"
         android:hardwareAccelerated="true"

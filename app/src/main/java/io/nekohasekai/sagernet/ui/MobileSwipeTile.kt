@@ -86,8 +86,9 @@ class MobileSwipeTile(context:Context, val row:View, private val makeActions:() 
         settling?.cancel()
         val animation=ValueAnimator.ofFloat(row.translationX,target)
         settling=animation
-        animation.duration=280
-        animation.interpolator=android.view.animation.PathInterpolator(.2f,0f,.15f,1f)
+        val material=MobileStyle.material
+        animation.duration=if(material) MobileMotion.SPATIAL_MS else 280
+        animation.interpolator=if(material) MobileMotion.spatial else android.view.animation.PathInterpolator(.2f,0f,.15f,1f)
         animation.addUpdateListener {
             row.translationX=it.animatedValue as Float
             val offset=row.translationX*direction

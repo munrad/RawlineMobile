@@ -1,7 +1,8 @@
-<!-- Off: a 16 dp thumb. -->
+<!-- Off: the 24 dp thumb with a cross, as in the system settings. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="32dp" android:height="32dp"
     android:viewportWidth="32" android:viewportHeight="32">
     <group android:name="thumb" android:pivotX="16" android:pivotY="16">
-        <path android:pathData="M16,8 A8,8 0 1,1 16,24 A8,8 0 1,1 16,8 Z" android:fillColor="@color/m3_outline" />
+        <path android:pathData="M16,4 A12,12 0 1,1 16,28 A12,12 0 1,1 16,4 Z" android:fillColor="@color/m3_outline" />
+        <path android:pathData="M12.2,12.2 L19.8,19.8 M19.8,12.2 L12.2,19.8" android:strokeColor="@color/m3_surface_container_highest" android:strokeWidth="1.6" />
     </group>
 </vector>

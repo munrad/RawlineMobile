@@ -59,13 +59,7 @@ abstract class ThemedActivity : AppCompatActivity, androidx.preference.Preferenc
             window.setBackgroundDrawable(MobileHomeBackdrop())
         } else {
             window.setBackgroundDrawableResource(android.R.color.transparent)
-            window.setDimAmount(MobilePalette.windowDim)
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
-                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                window.attributes = window.attributes.apply {
-                    blurBehindRadius = (MobilePalette.BLUR_DP * resources.displayMetrics.density).toInt()
-                }
-            }
+            MobilePalette.veil(window)
         }
         if (!isDialog) MobileNavigationStrip.attach(window)
         if (!isDialog && MobileStyle.winter) MobileSnow.attach(this)
@@ -140,7 +134,7 @@ abstract class ThemedActivity : AppCompatActivity, androidx.preference.Preferenc
         findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)?.apply {
             setBackgroundColor(MobilePalette.toolbar)
             setTitleTextColor(MobilePalette.text)
-            navigationIcon?.setTint(MobilePalette.text)
+            navigationIcon?.setTint(MobilePalette.navigation)
         }
     }
 

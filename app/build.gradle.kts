@@ -63,6 +63,9 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.0")
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("androidx.fragment:fragment-ktx:1.5.6")
+    // The shapes of the Material You connect button and their morphing.
+    implementation("androidx.graphics:graphics-shapes:1.0.1")
+    implementation("androidx.dynamicanimation:dynamicanimation:1.0.0")
     implementation("androidx.browser:browser:1.5.0")
     implementation("androidx.preference:preference-ktx:1.2.0")
     implementation("androidx.appcompat:appcompat:1.6.1")

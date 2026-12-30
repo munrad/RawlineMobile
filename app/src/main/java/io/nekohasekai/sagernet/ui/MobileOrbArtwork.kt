@@ -1,6 +1,5 @@
 package app.rawline.mobile.ui
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.*
 import android.os.Build
@@ -13,6 +12,7 @@ import kotlin.math.*
 /**
  * The new style's connect button: a disc whose edge is a slow wave, stronger once connected, with rings travelling out of it.
  * While connecting a bright stroke runs round the edge. Everything eases between the states; nothing jumps.
+ * Material You has [MobileOrbShape] instead of the wave, the rings and the stroke.
  */
 class MobileOrbArtwork(context: Context, private val idleText: String, private val compact: Boolean = false) : MobilePowerArtwork(0) {
     private val density = context.resources.displayMetrics.density
@@ -31,6 +31,9 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
         else runCatching { ResourcesCompat.getFont(context, R.font.geologica) }.getOrNull() ?: Typeface.DEFAULT
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val edge = Path()
+    private val shape = if (material) MobileOrbShape(::invalidateSelf) else null
+    private val press: MobileMotion.Spring = MobileMotion.fast(1f) { pressChanged() }
+    private fun pressChanged() { pressScale = press.value }
     private val box = RectF()
     private var wave = 0f
     private var spin = 0f
@@ -67,7 +70,8 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
     private var runner: Shader? = null
     private var combined: Shader? = null
 
-    private fun moving() = Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled()
+    /** Under the finger the Material You button gives way on a spring. */
+    fun press(down: Boolean) = press.to(if (down) .9f else 1f)
 
     private fun ease(value: Float, target: Float, dt: Float, ms: Float): Float {
         val next = value + (target - value) * (1f - exp(-dt / ms))
@@ -102,9 +106,10 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
         val waveTo = if (connected) 1f else if (connecting) .6f else .3f
         val spinTo = if (connecting) 1f else 0f
         val litTo = if (connected || connecting) 1f else 0f
-        val animated = moving()
+        val animated = MobileMotion.enabled()
+        val changing = if (animated) shape?.advance(dt, connected, connecting) == true else { shape?.settle(connected, connecting); false }
         if (animated) {
-            wave = ease(wave, waveTo, dt, 320f); spin = ease(spin, spinTo, dt, 240f); lit = ease(lit, litTo, dt, 260f)
+            wave = ease(wave, waveTo, dt, 320f); spin = ease(spin, spinTo, dt, 240f); lit = ease(lit, litTo, dt, if (material) 45f else 260f)
             angle = (angle + dt * (.14f + .24f * spin)) % 360f
             phase = (phase + dt * (.00035f + .001f * spin)) % (2f * PI.toFloat())
         } else { wave = waveTo; spin = spinTo; lit = litTo }
@@ -118,7 +123,7 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
         shaders(cx, cy, base, day, glare)
 
         // The rings leave the edge and fade before they reach the caption.
-        if (lit > .01f && animated) {
+        if (lit > .01f && animated && !material) {
             paint.style = Paint.Style.STROKE; paint.shader = null; paint.strokeWidth = density
             val cycle = 3400f
             for (index in 0 until 3) {
@@ -134,6 +139,8 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
             paint.shader = glow; paint.alpha = (255f * lit).toInt()
             canvas.drawCircle(cx, cy, base * 1.55f, paint)
         }
+        if (shape != null) shape.outline(edge, cx, cy, base * 1.06f)
+        else {
         edge.rewind()
         val steps = 144
         for (step in 0..steps) {
@@ -143,6 +150,7 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
             if (step == 0) edge.moveTo(x, y) else edge.lineTo(x, y)
         }
         edge.close()
+        }
         paint.style = Paint.Style.FILL
         val body = combined
         if (material) {
@@ -170,7 +178,7 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
             canvas.drawCircle(cx, cy, base * 1.2f, paint)
         }
         // The stroke that runs round while connecting.
-        if (spin > .01f) {
+        if (spin > .01f && !material) {
             canvas.save(); canvas.rotate(angle * 2f, cx, cy)
             paint.strokeWidth = 3f * density; paint.strokeCap = Paint.Cap.ROUND
             paint.shader = runner; paint.alpha = (255f * spin).toInt()
@@ -236,7 +244,7 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
         // The wave moves at the screen's own rate, as the list scrolling beside it does (at 60 a second it looked
         // jerky next to a 120 Hz scroll); a window over it or a screen change pauses it.
         // Off, it comes to rest: the next frame is drawn when something changes.
-        if (animated && (connected || connecting || wave != waveTo || spin != spinTo || lit != litTo)) {
+        if (animated && (connected || connecting || changing || wave != waveTo || spin != spinTo || lit != litTo)) {
             unscheduleSelf(waitForFocus)
             val view = callback as? android.view.View
             val free = !frozen && view?.hasWindowFocus() != false

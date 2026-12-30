@@ -2,8 +2,8 @@
     <target android:name="thumb">
         <aapt:attr name="android:animation">
             <set>
-                <objectAnimator android:propertyName="scaleX" android:duration="200" android:valueFrom="0.667" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
-                <objectAnimator android:propertyName="scaleY" android:duration="200" android:valueFrom="0.667" android:valueTo="1" android:valueType="floatType" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="scaleX" android:duration="350" android:valueFrom="0.75" android:valueTo="1" android:valueType="floatType" android:interpolator="@interpolator/m3_fast_spatial" />
+                <objectAnimator android:propertyName="scaleY" android:duration="350" android:valueFrom="0.75" android:valueTo="1" android:valueType="floatType" android:interpolator="@interpolator/m3_fast_spatial" />
             </set>
         </aapt:attr>
     </target>
