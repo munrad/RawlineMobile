@@ -54,7 +54,9 @@ class UpdateActivity : ThemedActivity() {
         theme.applyStyle(R.style.ThemeOverlay_SagerNet_Dialog_WrapHeight, true)
         binding = LayoutUpdateBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        window.setBackgroundDrawableResource(android.R.color.transparent)
         binding.root.background = MobilePalette.rowShape(this)
+        binding.root.clipToOutline = true
         listOf(binding.title, binding.message, binding.progressText).forEach { it.setTextColor(MobilePalette.text) }
         binding.currentVersion.setTextColor(MobilePalette.muted)
         listOf(binding.neutral, binding.negative, binding.positive).forEach { it.setTextColor(MobilePalette.accent(this)) }

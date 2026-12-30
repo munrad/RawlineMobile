@@ -54,7 +54,18 @@ abstract class ThemedActivity : AppCompatActivity, androidx.preference.Preferenc
         MobileFocusRing.attach(window)
         if (!isDialog) MobileScreenMotion.open(this)
         if (!isDialog) MobileScreenMotion.fadeAfterRecreate(this)
-        if (!isDialog) window.setBackgroundDrawable(MobileHomeBackdrop())
+        if (!isDialog) {
+            window.setBackgroundDrawable(MobileHomeBackdrop())
+        } else {
+            window.setBackgroundDrawableResource(android.R.color.transparent)
+            window.setDimAmount(MobilePalette.windowDim)
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                window.attributes = window.attributes.apply {
+                    blurBehindRadius = (MobilePalette.BLUR_DP * resources.displayMetrics.density).toInt()
+                }
+            }
+        }
         if (!isDialog) MobileNavigationStrip.attach(window)
         if (!isDialog && MobileStyle.winter) MobileSnow.attach(this)
 
