@@ -235,7 +235,8 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
         }
         // The wave moves at the screen's own rate, as the list scrolling beside it does (at 60 a second it looked
         // jerky next to a 120 Hz scroll); a window over it or a screen change pauses it.
-        if (animated) {
+        // Off, it comes to rest: the next frame is drawn when something changes.
+        if (animated && (connected || connecting || wave != waveTo || spin != spinTo || lit != litTo)) {
             unscheduleSelf(waitForFocus)
             val view = callback as? android.view.View
             val free = !frozen && view?.hasWindowFocus() != false

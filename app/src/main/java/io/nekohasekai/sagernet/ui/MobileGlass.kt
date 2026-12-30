@@ -11,10 +11,13 @@ class MobileGlass(val radius: Float, private val tint: Int? = null) : Drawable()
     private var corner = 0f
     private var body: Shader? = null
     private var rim: Shader? = null
+    // Not in draw: the style is read from the database.
+    private val flat = if (MobileStyle.material) MobileSegment.fill(tint) else null
+    private val shadow = if (MobileStyle.pastel && tint == null) Color.argb(if (MobilePalette.light) 28 else 64, 60, 36, 100) else null
     private val density get() = android.content.res.Resources.getSystem().displayMetrics.density
 
     override fun onBoundsChange(bounds: Rect) {
-        if (MobileStyle.material) {
+        if (flat != null) {
             corner = minOf(radius, bounds.height() / 2f, bounds.width() / 2f)
             box.set(bounds)
             return
@@ -49,19 +52,19 @@ class MobileGlass(val radius: Float, private val tint: Int? = null) : Drawable()
 
     override fun draw(canvas: Canvas) {
         if (bounds.isEmpty) return
-        if (MobileStyle.material) {
+        if (flat != null) {
             paint.style = Paint.Style.FILL
-            paint.color = MobileSegment.fill(tint)
+            paint.color = flat
             canvas.drawRoundRect(box, corner, corner, paint)
             return
         }
-        if (MobileStyle.pastel && tint == null) {
+        if (shadow != null) {
             paint.style = Paint.Style.FILL
             paint.shader = null
-            paint.color = Color.argb(if (MobilePalette.light) 28 else 64, 60, 36, 100)
-            val shadow = RectF(box)
-            shadow.offset(0f, density * 5f)
-            canvas.drawRoundRect(shadow, corner, corner, paint)
+            paint.color = shadow
+            val under = RectF(box)
+            under.offset(0f, density * 5f)
+            canvas.drawRoundRect(under, corner, corner, paint)
         }
         paint.style = Paint.Style.FILL
         paint.shader = body
