@@ -14,6 +14,20 @@ git init --quiet "$work/psiphon"
 git -C "$work/psiphon" fetch --quiet --depth 1 https://github.com/CluvexStudio/psiphon-tunnel-core.git "$revision"
 git -C "$work/psiphon" checkout --quiet FETCH_HEAD
 
+# Go 1.27 added LocalCertificate [][]byte to crypto/tls.ConnectionState; psiphon-tls asserts exact struct match in init().
+if go version | grep -Eq 'go1\.(2[7-9]|[3-9][0-9])'; then
+    python3 - "$work/psiphon/vendor/github.com/Psiphon-Labs/psiphon-tls/common.go" <<'PY'
+import sys
+from pathlib import Path
+p = Path(sys.argv[1])
+text = p.read_text(encoding="utf-8")
+if "LocalCertificate [][]byte" not in text:
+    anchor = "\tHelloRetryRequest bool\n"
+    assert text.count(anchor) == 1, "psiphon-tls ConnectionState anchor changed"
+    p.write_text(text.replace(anchor, anchor + "\n\tLocalCertificate [][]byte\n", 1), encoding="utf-8", newline="\n")
+PY
+fi
+
 build_abi() {
     local abi="$1" goarch="$2" goarm="$3" cc="$4"
     local out="deployment/psiphon/$abi"
