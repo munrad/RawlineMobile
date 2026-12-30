@@ -55,6 +55,29 @@ runs:
           cp "deployment/qwdtt145/$ABI/libqwdtt.so" "deployment/carriers/$ABI/libqwdtt.so"
           cp "deployment/qwdtt145/$ABI/SOURCES.txt" "app/src/main/assets/carrier-licenses/$ABI/qWDTT-SOURCES.txt"
         done
+    - name: Cache Psiphon helper
+      id: psiphon-cache
+      uses: actions/cache@v6
+      with:
+        path: deployment/psiphon
+        key: psiphon-ndk28-${{ hashFiles('scripts/build_psiphon.sh') }}
+    - name: Build Psiphon helper from pinned source
+      if: steps.psiphon-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'ndk;28.2.13676358'
+        export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+        bash scripts/build_psiphon.sh
+    - name: Stage Psiphon helper
+      shell: bash
+      run: |
+        for ABI in arm64-v8a armeabi-v7a x86_64; do
+          source="deployment/psiphon/$ABI"
+          (cd "$source"; sha256sum -c SHA256SUMS)
+          cp "$source/libpsiphon.so" "deployment/carriers/$ABI/"
+          cp "$source/Psiphon-LICENSE" "app/src/main/assets/carrier-licenses/$ABI/"
+          cp "$source/SOURCES.txt" "app/src/main/assets/carrier-licenses/$ABI/Psiphon-SOURCES.txt"
+        done
     - name: Cache FreeTurn clients
       id: freeturn-cache
       uses: actions/cache@v6
