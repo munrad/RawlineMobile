@@ -370,8 +370,8 @@ object SettingsRegistry {
 
     // ------------------------------------------------------------------------------------------------ core
 
-    @JvmField val LOG_LEVEL = oneOf("log_level", "debug", LOG_LEVELS)
-    @JvmField val XRAY_LOG_LEVEL = oneOf("xray_log_level", "debug", XRAY_LOG_LEVELS)
+    @JvmField val LOG_LEVEL = oneOf("log_level", "info", LOG_LEVELS)
+    @JvmField val XRAY_LOG_LEVEL = oneOf("xray_log_level", "info", XRAY_LOG_LEVELS)
     @JvmField val ENABLE_STATS = bool("enable_stats", true)
     @JvmField val DISABLE_TRAFFIC_STATS = bool("disable_traffic_stats", false)
     /**
