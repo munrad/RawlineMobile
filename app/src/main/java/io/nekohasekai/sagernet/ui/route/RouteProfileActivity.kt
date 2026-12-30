@@ -1,5 +1,6 @@
 package app.rawline.mobile.ui.route
 
+import app.rawline.mobile.ktx.closeWithScreen
 import app.rawline.mobile.ui.holdFirstFrame
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -547,6 +548,7 @@ class RouteProfileActivity : ThemedActivity(R.layout.layout_route_profile) {
             true
         }
         popup.show()
+        anchor.closeWithScreen(popup)
     }
 
     /** Loads the server and app names a changed rule shows but the editor does not know yet. */
