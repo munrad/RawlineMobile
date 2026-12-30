@@ -5,6 +5,7 @@ import android.graphics.drawable.GradientDrawable
 import android.view.MotionEvent
 import android.view.View
 import android.graphics.Rect
+import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import com.google.android.material.bottomsheet.BottomSheetDialog
 
 class MobileSheetDialog(context: Context) : BottomSheetDialog(context) {
@@ -37,6 +38,8 @@ class MobileSheetDialog(context: Context) : BottomSheetDialog(context) {
             isEnabled = false
             onBackPressedDispatcher.onBackPressed()
             isEnabled = true
+            // A sheet that Back cannot close stays, at its full size.
+            if (isShowing) handleOnBackCancelled()
         }
     }
     init { onBackPressedDispatcher.addCallback(this, backPreview) }
@@ -51,6 +54,8 @@ class MobileSheetDialog(context: Context) : BottomSheetDialog(context) {
 
     override fun onStart() {
         super.onStart()
+        // AppCompat before 1.7 leaves the dialog's views without it.
+        window?.decorView?.setViewTreeOnBackPressedDispatcherOwner(this)
         window?.let { MobileScreenMotion.fullFrameRate(it);MobileFocusRing.attach(it) }
         run {
             // Open or closed, nothing in between: a half-open sheet is what felt like it stopped short.

@@ -144,7 +144,7 @@ class SettingsFragment : ToolbarFragment(R.layout.layout_config_settings),
         if (nested) {
             toolbar.setNavigationIcon(R.drawable.baseline_arrow_back_24)
             toolbar.setNavigationContentDescription(R.string.navigation_back)
-            toolbar.setNavigationOnClickListener { back() }
+            toolbar.setNavigationOnClickListener { backCallback.handleOnBackPressed() }
         } else {
             toolbar.setNavigationIcon(R.drawable.baseline_arrow_back_24)
             toolbar.setNavigationContentDescription(R.string.navigation_back)

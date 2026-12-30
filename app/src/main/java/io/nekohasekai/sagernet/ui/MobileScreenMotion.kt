@@ -209,7 +209,8 @@ object MobileScreenMotion {
                 background = plain
                 clipToOutline = false; outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             }
-            under?.visibility = View.GONE
+            // Hidden again only while it still lies behind another screen.
+            under?.let { if (runCatching { androidx.fragment.app.FragmentManager.findFragment<Fragment>(it).isHidden }.getOrDefault(false)) it.visibility = View.GONE }
             top = null; under = null; plain = null; amount = 0f
         }
     }

@@ -522,7 +522,6 @@ class MobileHomeFragment : ToolbarFragment() {
         if (groupPickerSheet != null || !isResumed) return
         val sheet=MobileSheetDialog(requireContext())
         groupPickerSheet = sheet
-        sheet.setOnDismissListener { if (groupPickerSheet === sheet) groupPickerSheet = null }
         val current=renderedGroupId
         val body=LinearLayout(requireContext()).apply { orientation=LinearLayout.VERTICAL; setPadding(dp(16),dp(8),dp(16),dp(16)) }
         val handle=View(requireContext()).apply { background=GradientDrawable().apply { setColor(muted);cornerRadius=dp(2).toFloat() } }
@@ -530,6 +529,7 @@ class MobileHomeFragment : ToolbarFragment() {
         val list=LinearLayout(requireContext()).apply { orientation=LinearLayout.VERTICAL;if(MobileStyle.material) MobileSegment.follow(this) }
         val scroller=androidx.core.widget.NestedScrollView(MobilePalette.scrollContext(requireContext())).apply { addView(list) }
         val drag=MobileReorder(list,scroller,{ reorderActive(it) },{ saveReorder(null,it) },{ first,second -> (first in pinnedGroups())==(second in pinnedGroups()) })
+        sheet.setOnDismissListener { drag.cancel();if (groupPickerSheet === sheet) groupPickerSheet = null }
         var opened: MobileSwipeTile?=null
         pickerGroups.forEachIndexed { index,group ->
             val row=LinearLayout(requireContext()).apply {
