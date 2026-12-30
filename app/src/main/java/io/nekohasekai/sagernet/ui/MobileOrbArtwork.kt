@@ -17,6 +17,16 @@ import kotlin.math.*
 class MobileOrbArtwork(context: Context, private val idleText: String, private val compact: Boolean = false) : MobilePowerArtwork(0) {
     private val density = context.resources.displayMetrics.density
     private val material = MobileStyle.material
+    // Not in draw: every read of the palette asks the database for the theme, and the disc draws at the screen's rate.
+    // A new theme recreates the screen and this with it.
+    private val ink = MobilePalette.text
+    private val muted = MobilePalette.muted
+    private val day = MobilePalette.light
+    // Material You draws the disc's light in the accent: a tonal shape that fills with it once connected.
+    private val glare = if (material) MobilePalette.role(R.color.m3_primary) else ink
+    private val discColor = MobilePalette.role(R.color.m3_primary_container)
+    private val glyphColor = MobilePalette.role(R.color.m3_on_primary_container)
+    private val glyphLitColor = MobilePalette.role(R.color.m3_on_primary)
     private val font = if (material) Typeface.create("google-sans-text", Typeface.NORMAL)
         else runCatching { ResourcesCompat.getFont(context, R.font.geologica) }.getOrNull() ?: Typeface.DEFAULT
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -105,10 +115,6 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
         val base = rest * pressScale
         // The rings fade out inside the view: it clips whatever leaves it.
         val cy = bounds.top + centerY(disc)
-        val ink = MobilePalette.text
-        val day = MobilePalette.light
-        // Material You draws the disc's light in the accent: a tonal shape that fills with it once connected.
-        val glare = if (material) MobilePalette.role(R.color.m3_primary) else ink
         shaders(cx, cy, base, day, glare)
 
         // The rings leave the edge and fade before they reach the caption.
@@ -141,7 +147,7 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
         val body = combined
         if (material) {
             paint.shader = null
-            paint.color = ColorUtils.blendARGB(MobilePalette.role(R.color.m3_primary_container), glare, lit)
+            paint.color = ColorUtils.blendARGB(discColor, glare, lit)
             canvas.drawPath(edge, paint)
         } else if (body != null) {
             paint.shader = body; paint.alpha = if (day) 255 else (127f + 128f * lit).toInt()
@@ -178,8 +184,8 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
         // Power symbol.
         val glyph = base * .34f
         paint.style = Paint.Style.STROKE; paint.strokeCap = Paint.Cap.ROUND; paint.strokeWidth = base * .055f
-        paint.color = if (material) ColorUtils.blendARGB(MobilePalette.role(R.color.m3_on_primary_container), MobilePalette.role(R.color.m3_on_primary), lit)
-            else ColorUtils.blendARGB(MobilePalette.muted, ink, lit)
+        paint.color = if (material) ColorUtils.blendARGB(glyphColor, glyphLitColor, lit)
+            else ColorUtils.blendARGB(muted, ink, lit)
         box.set(cx - glyph, cy - glyph, cx + glyph, cy + glyph)
         canvas.drawArc(box, -55f, 290f, false, paint)
         canvas.drawLine(cx, cy - glyph * 1.3f, cx, cy - glyph * .15f, paint)
@@ -207,7 +213,7 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
             if (measured > available) paint.textSize *= available / measured
             canvas.drawText(text, cx, y, paint)
         }
-        paint.color = MobilePalette.muted
+        paint.color = muted
         if (idleInTimer) line(idleText, 13f, timerBaseline, bounds.width() * .94f)
         else line(statusText.ifEmpty { idleText }, 13f, top)
         if (connected) {
@@ -215,7 +221,7 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
             line(if (workersText.isEmpty()) elapsedText else "$elapsedText   $workersText", 16f, timerBaseline)
             paint.isFakeBoldText = false
         } else if (workersText.isNotEmpty()) {
-            paint.color = MobilePalette.muted
+            paint.color = muted
             line(workersText, 13f, top + 22f * density * fit)
         }
         // The compact layout keeps the selected subscription and profile at the same height when idle.
@@ -279,7 +285,7 @@ class MobileOrbArtwork(context: Context, private val idleText: String, private v
         }.also { fittedCaption = it }
         val firstX = cx - (if (serverLines == 2) caption.firstWidth else caption.firstWidth + caption.secondWidth) / 2
         text.textSize = caption.firstSize
-        text.color = MobilePalette.muted
+        text.color = muted
         canvas.drawText(caption.first, firstX, y, text)
         text.textSize = caption.secondSize
         text.color = ink
