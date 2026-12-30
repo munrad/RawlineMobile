@@ -7,12 +7,18 @@ ndk="${ANDROID_NDK_HOME:?ANDROID_NDK_HOME must be set}"
 host_tag="linux-x86_64"
 toolchain="$ndk/toolchains/llvm/prebuilt/$host_tag/bin"
 
+# Psiphon's TLS mirrors crypto/tls structs: built with Go 1.27 it panics at start.
+export GOTOOLCHAIN=go1.26.12
+# The core never lets Psiphon use its in-proxy protocols (core/internal/psiphon/config.go); without them it is 5 MB smaller.
+tags=PSIPHON_DISABLE_INPROXY
+
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 git init --quiet "$work/psiphon"
 git -C "$work/psiphon" fetch --quiet --depth 1 https://github.com/CluvexStudio/psiphon-tunnel-core.git "$revision"
 git -C "$work/psiphon" checkout --quiet FETCH_HEAD
+(cd "$work/psiphon" && CGO_ENABLED=0 go run -mod=vendor -tags "$tags" -ldflags -checklinkname=0 ./ConsoleClient -version)
 
 build_abi() {
     local abi="$1" goarch="$2" goarm="$3" cc="$4"
@@ -21,7 +27,7 @@ build_abi() {
     (
         cd "$work/psiphon"
         export GOOS=android GOARCH="$goarch" GOARM="$goarm" CGO_ENABLED=1 GOFLAGS=-mod=vendor CC="$cc"
-        go build -buildmode=pie -trimpath -ldflags "-s -w -checklinkname=0" -o "$OLDPWD/$out/libpsiphon.so" ./ConsoleClient
+        go build -buildmode=pie -trimpath -tags "$tags" -ldflags "-s -w -checklinkname=0" -o "$OLDPWD/$out/libpsiphon.so" ./ConsoleClient
     )
     if [ -f "$work/psiphon/LICENSE" ]; then
         cp "$work/psiphon/LICENSE" "$out/Psiphon-LICENSE"
