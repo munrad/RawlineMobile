@@ -2302,22 +2302,22 @@ class MobileHomeFragment : ToolbarFragment() {
     private var cachedExitProfileId: Long = -1L
 
     private fun lookupCurrentExitIp(): String? {
+        if (!DataStore.serviceState.connected) return null
         val now = System.currentTimeMillis()
         val pid = DataStore.currentProfile
         if (pid == cachedExitProfileId && now - cachedExitIpAt < 30_000L && !cachedExitIp.isNullOrEmpty()) {
             return cachedExitIp
         }
+        val client = app.rawline.mobile.ktx.newHttpClient(viaProxy = true, timeoutSeconds = 4)
         for (urlStr in listOf("https://ipwho.is/", "https://ipinfo.io/json")) {
             try {
-                val conn = (java.net.URL(urlStr).openConnection() as java.net.HttpURLConnection).apply {
-                    connectTimeout = 3000
-                    readTimeout = 3000
-                    requestMethod = "GET"
-                    setRequestProperty("Accept", "application/json")
-                }
-                try {
-                    if (conn.responseCode in 200..299) {
-                        val text = conn.inputStream.bufferedReader().use { it.readText() }
+                val request = okhttp3.Request.Builder()
+                    .url(urlStr)
+                    .header("Accept", "application/json")
+                    .build()
+                client.newCall(request).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val text = resp.body?.string().orEmpty()
                         val ip = org.json.JSONObject(text).optString("ip", "").trim()
                         if (ip.isNotEmpty()) {
                             cachedExitIp = ip
@@ -2326,8 +2326,6 @@ class MobileHomeFragment : ToolbarFragment() {
                             return ip
                         }
                     }
-                } finally {
-                    conn.disconnect()
                 }
             } catch (_: Throwable) {
             }
