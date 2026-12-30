@@ -86,9 +86,10 @@ class MobileSwipeTile(context:Context, val row:View, private val makeActions:() 
         settling?.cancel()
         val animation=ValueAnimator.ofFloat(row.translationX,target)
         settling=animation
-        val material=MobileStyle.material
-        animation.duration=if(material) MobileMotion.SPATIAL_MS else 280
-        animation.interpolator=if(material) MobileMotion.spatial else android.view.animation.PathInterpolator(.2f,0f,.15f,1f)
+        // Closing stops at zero: past it the actions of the other side, with Delete, would come under the finger.
+        val overshoot=MobileStyle.material && target!=0f
+        animation.duration=if(overshoot) MobileMotion.SPATIAL_MS else 280
+        animation.interpolator=if(overshoot) MobileMotion.spatial else android.view.animation.PathInterpolator(.2f,0f,.15f,1f)
         animation.addUpdateListener {
             row.translationX=it.animatedValue as Float
             val offset=row.translationX*direction
