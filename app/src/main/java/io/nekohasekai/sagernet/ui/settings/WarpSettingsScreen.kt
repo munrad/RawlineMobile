@@ -487,9 +487,23 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         fun link(onClick: () -> Unit) = TextView(context).apply {
             minHeight = dp(48)
             gravity = Gravity.CENTER_VERTICAL
-            setTextColor(MobilePalette.accent(context))
+            setTextColor(MobilePalette.text)
             textSize = 15f
-            MobileFeedback.apply(this, radius = 12f)
+            background = MobilePalette.rowShape(context)
+            setPadding(dp(14), dp(10), dp(12), dp(10))
+            val arrow = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_arrow_drop_down_24)?.mutate()?.apply {
+                setTint(MobilePalette.accent(context))
+            }
+            setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, arrow, null)
+            compoundDrawablePadding = dp(8)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply {
+                topMargin = dp(8)
+                bottomMargin = dp(4)
+            }
+            MobileFeedback.apply(this, radius = MobilePalette.rowDp)
             setOnClickListener { onClick() }
         }
 

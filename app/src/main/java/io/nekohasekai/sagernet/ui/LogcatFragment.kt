@@ -131,8 +131,8 @@ class LogcatFragment : ToolbarFragment(R.layout.layout_logcat),
         var color = ForegroundColorSpan(MobilePalette.text)
         when {
             line.contains("INFO[") || line.contains(" [Info]") -> {
-                color = ForegroundColorSpan((0xFF86C166).toInt())
-                if (MobilePalette.light) color = ForegroundColorSpan((0xFF286A35).toInt())
+                color = ForegroundColorSpan((0xFF64B5F6).toInt())
+                if (MobilePalette.light) color = ForegroundColorSpan((0xFF1565C0).toInt())
             }
 
             line.contains("ERROR[") || line.contains(" [Error]") -> {
