@@ -54,7 +54,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var updateCheckAuto by configurationStore.boolean(Key.UPDATE_CHECK_AUTO) { true }
     var showServerAddress by configurationStore.boolean("showServerAddress") { true }
     var mobileListMode by configurationStore.string("qmobileListMode") { "groups" }
-    var uiStyle by configurationStore.string("qmobileUiStyle") { "new" }
+    var uiStyle by configurationStore.string("qmobileUiStyle") { "material" }
     var serverListRaised by configurationStore.boolean(Key.SERVER_LIST_RAISED)
     var providerGeoRestored by configurationStore.boolean(Key.PROVIDER_GEO_RESTORED)
     var updateSkippedVersionCode by configurationStore.long(Key.UPDATE_SKIPPED_VERSION_CODE)
@@ -82,7 +82,8 @@ object DataStore : OnPreferenceDataStoreChangeListener {
 
     var appTheme by configurationStore.int(Key.APP_THEME) { Theme.GREY }
     var useSystemTheme by configurationStore.boolean(Key.USE_SYSTEM_THEME)
-    var nightTheme by configurationStore.stringToInt(Key.NIGHT_THEME) { 1 }
+    // An installation from before Material You became the default has its theme stored, but not always the night mode.
+    var nightTheme by configurationStore.stringToInt(Key.NIGHT_THEME) { if (uiStyle == "material") 0 else 1 }
     var amoledTheme by configurationStore.boolean(Key.AMOLED_THEME)
     var appLanguage by configurationStore.string(Key.APP_LANGUAGE) { "" }
     var mobileConnectedAt by configurationStore.long("mobile_connected_at")
