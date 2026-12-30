@@ -93,6 +93,7 @@ class SagerNet : Application(),
             RootExtras.syncVpnServiceComponent(this)
             DataStore.migrateTunProtectionModes()
             DataStore.migrateQuicBlock()
+            DataStore.migrateServerInterval()
             app.rawline.mobile.ui.MobileHomeLayout.migrateJoined()
             if (!DataStore.configurationStore.getBoolean("mobile_gray_300_color_migrated", false)) {
                 DataStore.appTheme = app.rawline.mobile.utils.Theme.GREY

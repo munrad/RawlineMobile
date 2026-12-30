@@ -1226,7 +1226,6 @@
     <string name="subs_after_url_test">После URL-теста %1$s:</string>
     <string name="subs_already_queued">Обновление подписки уже в очереди: %1$s</string>
     <string name="subs_auto_update_running">Автообновление: выполняется %1$s</string>
-    <string name="subs_auto_update_task">подписки</string>
     <string name="subs_batch_running">Предыдущее обновление подписки ещё не завершилось.</string>
     <string name="subs_change_of">Изменения: %1$s</string>
     <string name="subs_change_of_log">Изменения %1$s:</string>

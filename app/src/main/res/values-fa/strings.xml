@@ -1221,7 +1221,6 @@
     <string name="subs_after_url_test">پس از آزمایش URL %1$s:</string>
     <string name="subs_already_queued">به‌روزرسانی اشتراک از قبل در صف است: %1$s</string>
     <string name="subs_auto_update_running">به‌روزرسانی خودکار: در حال اجرای %1$s</string>
-    <string name="subs_auto_update_task">اشتراک‌ها</string>
     <string name="subs_batch_running">آخرین به‌روزرسانی اشتراک خارج نشده است.</string>
     <string name="subs_change_of">تغییر %1$s</string>
     <string name="subs_change_of_log">تغییر %1$s:</string>

@@ -269,6 +269,13 @@ object DataStore : OnPreferenceDataStoreChangeListener {
         if (configurationStore.getBoolean(marker, false)) return
         configurationStore.putAll(mapOf(SettingsRegistry.BLOCK_QUIC.key to SettingsRegistry.BLOCK_QUIC.encode(false), marker to "true"))
     }
+
+    /** The second switch for the server's update period is gone: on in either place stays on. */
+    fun migrateServerInterval() {
+        val old = "sub_server_interval"
+        if (configurationStore.getBoolean(old) == true) subRespectServerInterval = true
+        if (configurationStore.contains(old)) configurationStore.remove(old)
+    }
     var sniffRouteOnly by SettingsRegistry.SNIFF_ROUTE_ONLY
     var httpProxyAuth by SettingsRegistry.HTTP_PROXY_AUTH
 
@@ -357,8 +364,6 @@ object DataStore : OnPreferenceDataStoreChangeListener {
     var netUseProxy by SettingsRegistry.NET_USE_PROXY
     var netInsecure by SettingsRegistry.NET_INSECURE
     var subAutoUpdate by SettingsRegistry.SUB_AUTO_UPDATE
-    var subServerInterval by SettingsRegistry.SUB_SERVER_INTERVAL
-    var subAutoUpdateLast by SettingsRegistry.SUB_AUTO_UPDATE_LAST
     var subClear by SettingsRegistry.SUB_CLEAR
     var subShowChangePopup by SettingsRegistry.SUB_SHOW_CHANGE_POPUP
     var subSplitBalancers by SettingsRegistry.SUB_SPLIT_BALANCERS

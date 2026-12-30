@@ -297,7 +297,6 @@ internal object SubscriptionRefresh {
             GroupRepo.postUpdate(gid)
         }
 
-        SagerDatabase.proxyDao.clearGroupTestResults(group.id)
         Logs.i("<<<<<<<< " + str(R.string.subs_change_of_log, group.name) + "\n" + changeText)
         if (report.hasProblems()) logImportReport(report)
         val diffPopup = surface == Surface.Diff && DataStore.subShowChangePopup
@@ -594,9 +593,7 @@ internal object SubscriptionRefresh {
         val metadata = info.toJsonString()
         SagerDatabase.groupDao.setSubscriptionMetadata(group.id, metadata)
         GroupRepo.postUpdate(group.id)
-        if (info.serverInterval != group.subInfo.serverInterval && SubscriptionScheduler.followsServerInterval(group)) {
-            SubscriptionScheduler.schedule()
-        }
+        if (info.serverInterval != group.subInfo.serverInterval) SubscriptionScheduler.schedule()
         return metadata
     }
 

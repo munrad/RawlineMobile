@@ -320,10 +320,6 @@ object SettingsRegistry {
     @JvmField val NET_INSECURE = bool("net_insecure", false)
     /** Sign-encoded minutes like [ROUTE_AUTO_UPDATE]. */
     @JvmField val SUB_AUTO_UPDATE = int("sub_auto_update", -30)
-    /** Opt-in: a subscription's profile-update-interval header replaces the common period (a group's own one still wins). */
-    @JvmField val SUB_SERVER_INTERVAL = bool("sub_server_interval", false)
-    /** Epoch seconds. */
-    @JvmField val SUB_AUTO_UPDATE_LAST = long("sub_auto_update_last", 0L) { it >= 0 }
     @JvmField val SUB_CLEAR = bool("sub_clear", false)
     @JvmField val SUB_SHOW_CHANGE_POPUP = bool("sub_show_change_popup", true)
     /** Xray configs with balancers import as separate servers instead of one self-balancing profile. */
@@ -341,7 +337,7 @@ object SettingsRegistry {
     /** [SubTlsVersion] / [SubHttpVersion] values (SettingsRepo.h sub_tls_version, sub_http_version). */
     @JvmField val SUB_TLS_VERSION = int("sub_tls_version", 0) { it in 0..2 }
     @JvmField val SUB_HTTP_VERSION = int("sub_http_version", 0) { it in 0..1 }
-    /** Follow a server's profile-update-interval instead of sub_auto_update's minutes. */
+    /** Follow a server's profile-update-interval instead of sub_auto_update's minutes (a group's own period still wins). */
     @JvmField val SUB_RESPECT_SERVER_INTERVAL = bool("sub_respect_server_interval", false)
 
     // ------------------------------------------------------------------------------------------------ warp
@@ -374,7 +370,6 @@ object SettingsRegistry {
 
     // ------------------------------------------------------------------------------------------------ core
 
-    /** Android "warn" (decision D9; desktop "info"). */
     @JvmField val LOG_LEVEL = oneOf("log_level", "debug", LOG_LEVELS)
     @JvmField val XRAY_LOG_LEVEL = oneOf("xray_log_level", "debug", XRAY_LOG_LEVELS)
     @JvmField val ENABLE_STATS = bool("enable_stats", true)

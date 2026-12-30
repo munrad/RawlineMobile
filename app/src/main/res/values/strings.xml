@@ -1114,7 +1114,6 @@
     <string name="subs_batch_running">The last subscription update has not exited.</string>
     <string name="subs_task_failed">Subscription task failed: %1$s</string>
     <string name="subs_auto_update_running">Auto-update: running %1$s</string>
-    <string name="subs_auto_update_task">subscriptions</string>
     <string name="subs_empty_aborted">No profiles found in the subscription; it was left unchanged.</string>
 
     <!-- Group actions (mainwindow_profiles.cpp) -->

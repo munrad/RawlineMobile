@@ -12,8 +12,8 @@
             app:key="subAutoUpdateInterval"
             app:persistent="false"
             app:title="@string/grp_sub_auto_update_interval" />
-        <SwitchPreference app:icon="@drawable/ic_baseline_timelapse_24" app:key="sub_server_interval" app:title="@string/sub_server_interval"
-            app:summary="@string/sub_server_interval_sum" />
+        <SwitchPreference app:icon="@drawable/ic_baseline_timelapse_24" app:key="sub_respect_server_interval"
+            app:title="@string/sub_respect_server_interval_title" app:summary="@string/sub_respect_server_interval_tip" />
         <SwitchPreference app:icon="@drawable/ic_baseline_info_24" app:key="sub_notify_update" app:title="@string/sub_settings_notify"
             app:summary="@string/sub_settings_notify_summary" />
     </PreferenceCategory>
@@ -31,10 +31,6 @@
         <EditTextPreference app:icon="@drawable/ic_baseline_timelapse_24" app:key="sub_request_timeout_seconds" app:title="@string/sub_settings_timeout" />
         <EditTextPreference app:icon="@drawable/ic_baseline_http_24"
             app:key="user_agent2" app:title="@string/grp_settings_user_agent" />
-        <SwitchPreference
-            app:key="sub_respect_server_interval"
-            app:summary="@string/sub_respect_server_interval_tip"
-            app:title="@string/sub_respect_server_interval_title" />
         <moe.matsuri.nb4a.ui.SimpleMenuPreference
             app:entries="@array/sub_tls_version_entries"
             app:entryValues="@array/int_array_3"
