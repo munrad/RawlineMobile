@@ -1794,18 +1794,35 @@ class MobileHomeFragment : ToolbarFragment() {
             val result=state.rows[id].takeUnless { state.testCurrent }
             val busy=id in TestSessionClient.queuedProfiles.value || (state.running && result != null && result.phase != app.rawline.mobile.ui.test.RowPhase.DONE)
             val serviceCheck = busy && state.kind == TestSpec.KIND_SERVICE
+            val ipText = if (state.kind == TestSpec.KIND_IP && result?.ok == true) {
+                listOf(app.rawline.mobile.ui.test.TestFormat.flag(result.country), result.ip)
+                    .filter { it.isNotEmpty() }.joinToString(" ")
+            } else ""
+            val speedText = if (state.kind == TestSpec.KIND_SPEED && result?.ok == true) {
+                listOfNotNull(
+                    result.dlSpeed.takeIf { it.isNotEmpty() }?.let { "↓$it" },
+                    result.ulSpeed.takeIf { it.isNotEmpty() }?.let { "↑$it" },
+                ).joinToString(" ")
+            } else ""
             val pingResult = result.takeUnless { state.kind == TestSpec.KIND_SERVICE }
             val latency=pingResult?.takeIf { it.ok }?.latency ?: (holder.tag as? Int ?: 0)
             // A failed test is stored as -1: the mark stays after the session that made it is gone.
             val unavailable=pingResult?.failed==true || (pingResult?.error?.isNotEmpty()==true && !ProxyEntity.isTestAborted(pingResult.error)) ||
                 (pingResult==null && !busy && holder.tag as? Int == -1)
-            val label=if(unavailable) getString(R.string.qmobile_unavailable) else if(latency>0) "$latency ms" else ""
+            val label=when {
+                unavailable -> getString(R.string.qmobile_unavailable)
+                ipText.isNotEmpty() -> ipText
+                speedText.isNotEmpty() -> speedText
+                latency > 0 -> "$latency ms"
+                else -> ""
+            }
             val marker = if (serviceCheck) "service:$label" else if (busy) "busy" else label
             val previous=holder.contentDescription?.toString()
             if(previous==marker) return@forEach
             holder.contentDescription=marker
+            val maxLabelDp = if (ipText.isNotEmpty() || speedText.isNotEmpty()) 156 else 90
             val labelWidth = if (label.isEmpty()) 0 else
-                (android.text.TextPaint().apply { textSize=12f*resources.displayMetrics.scaledDensity }.measureText(label)+dp(8)).toInt().coerceAtMost(dp(90))
+                (android.text.TextPaint().apply { textSize=12f*resources.displayMetrics.scaledDensity }.measureText(label)+dp(10)).toInt().coerceAtMost(dp(maxLabelDp))
             holder.layoutParams=holder.layoutParams.apply {
                 width = if (serviceCheck) dp(24) + labelWidth else if (busy) dp(28) else labelWidth
             }
@@ -1822,8 +1839,12 @@ class MobileHomeFragment : ToolbarFragment() {
             else if(busy) holder.addView(ProgressBar(requireContext()).apply {
                 indeterminateTintList=android.content.res.ColorStateList.valueOf(blue)
             },FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER))
-            else holder.addView(text(label,12f,if(unavailable) muted else ProxyEntity.latencyColor(latency)).apply {
-                gravity=Gravity.CENTER;setPadding(0,0,0,0);includeFontPadding=false
+            else holder.addView(text(label,12f,when {
+                unavailable -> muted
+                ipText.isNotEmpty() || speedText.isNotEmpty() -> ProxyEntity.latencyColor(50)
+                else -> ProxyEntity.latencyColor(latency)
+            }).apply {
+                gravity=Gravity.CENTER;setPadding(0,0,0,0);includeFontPadding=false;maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END
                 if(previous=="busy") { alpha=0f;animate().alpha(1f).setDuration(120).start() }
             },FrameLayout.LayoutParams(-1,-1))
         }
