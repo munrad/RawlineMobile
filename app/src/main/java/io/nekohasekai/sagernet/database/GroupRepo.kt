@@ -52,12 +52,13 @@ object GroupRepo {
     fun all(): List<ProxyGroup> {
         val groups = dao.allGroups()
         if (groups.isNotEmpty()) {
-            groups.filter { !it.isSubscription && it.name in legacyDefaultNames() }.forEach {
-                it.name=SagerDatabase.defaultGroupName();dao.update(it)
-            }
-            // Once per install the server list goes above every group; a later manual move stays.
+            // Once per install the default group takes its name and the server list goes above every group; a later
+            // manual move, or a group the user calls "Default", stays.
             if (!DataStore.serverListRaised) {
                 DataStore.serverListRaised = true
+                groups.filter { !it.isSubscription && it.name in legacyDefaultNames() }.forEach {
+                    it.name=SagerDatabase.defaultGroupName();dao.update(it)
+                }
                 val list = groups.firstOrNull { !it.isSubscription && it.name == SagerDatabase.defaultGroupName() }
                 if (list != null && list !== groups.first()) {
                     list.displayOrder = groups.first().displayOrder - 1; dao.update(list)
@@ -111,8 +112,9 @@ object GroupRepo {
 
     /** Plain pasted or scanned profiles never become members of the selected subscription. */
     fun serverListId(): Long = SagerDatabase.instance.runInTransaction(Callable {
-        val names=legacyDefaultNames()+setOf(SagerDatabase.defaultGroupName(),"Server list","Список серверов")
-        val group=dao.allGroups().firstOrNull { !it.isSubscription && it.name in names }
+        val names=legacyDefaultNames()+setOf("Server list","Список серверов")
+        val groups=dao.allGroups().filter { !it.isSubscription }
+        val group=groups.firstOrNull { it.name==SagerDatabase.defaultGroupName() } ?: groups.firstOrNull { it.name in names }
         if(group!=null) {
             if(group.name!=SagerDatabase.defaultGroupName()) { group.name=SagerDatabase.defaultGroupName();dao.update(group) }
             group.id
