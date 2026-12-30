@@ -48,6 +48,7 @@ import app.rawline.mobile.ktx.launchCustomTab
 import app.rawline.mobile.ktx.onMainDispatcher
 import app.rawline.mobile.database.SettingsMapper
 import app.rawline.mobile.outbound.`import`.ProfileImport
+import app.rawline.mobile.group.InlineSubscriptions
 import app.rawline.mobile.ui.route.RouteImports
 import app.rawline.mobile.ui.settings.DnsSettingsFragment
 import app.rawline.mobile.ui.settings.XrayGeoSettingsFragment
@@ -365,7 +366,17 @@ class MainActivity : ThemedActivity(),
         val scheme = uri.scheme?.lowercase()
         if (scheme == "content" || scheme == "file") return openFile(uri)
         val link = uri.toString()
-        if (SubscribeFlows.subscribeLink(link) != null) displayFragmentWithId(homeId)
+        val subscription = SubscribeFlows.subscribeLink(link)?.takeIf { it.url.isNotBlank() }
+        if (subscription != null) {
+            displayFragmentWithId(homeId)
+            // Any web page can open such a link, and it is added without another question.
+            MobileAlertDialogBuilder(this).setTitle(R.string.subscription_import)
+                .setMessage(listOf(subscription.name, InlineSubscriptions.shown(subscription.url).take(200)).filter { it.isNotBlank() }.joinToString("\n"))
+                .setPositiveButton(R.string.yes) { _, _ -> SubscribeFlows.importText(this, link) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            return
+        }
         if (scheme == "mrttsub" || scheme == "happ" || scheme == "incy" || scheme == "http" || scheme == "https" || scheme == "clash" || (scheme == "rawline" || scheme == "throne") && !uri.host.equals("add", ignoreCase = true)) {
             SubscribeFlows.importText(this, link)
         } else {
