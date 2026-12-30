@@ -89,11 +89,17 @@ abstract class SettingsScreenFragment(@XmlRes private val preferences: Int) : Pr
         Toast.makeText(requireContext(), getString(message, *args), Toast.LENGTH_SHORT).show()
     }
 
-    /** A change of any of [keys] prompts a service reload. */
+    /** A change of any of [keys] prompts a service reload only when the value actually changed. */
     protected fun reloadOn(vararg keys: String) {
         for (key in keys) {
-            findPreference<Preference>(key)?.setOnPreferenceChangeListener { _, _ ->
-                needReload()
+            findPreference<Preference>(key)?.setOnPreferenceChangeListener { pref, newValue ->
+                val changed = when (pref) {
+                    is androidx.preference.TwoStatePreference -> pref.isChecked != newValue
+                    is androidx.preference.ListPreference -> pref.value != newValue
+                    is EditTextPreference -> pref.text != newValue
+                    else -> true
+                }
+                if (changed) needReload()
                 true
             }
         }
@@ -117,7 +123,7 @@ abstract class SettingsScreenFragment(@XmlRes private val preferences: Int) : Pr
                 toast(invalid, value)
                 return@setOnPreferenceChangeListener false
             }
-            if (reload) needReload()
+            if (reload && value != preference.text.orEmpty()) needReload()
             if (value != raw) {
                 // setText persists without calling the listener again.
                 preference.text = value
@@ -144,7 +150,7 @@ abstract class SettingsScreenFragment(@XmlRes private val preferences: Int) : Pr
                 toast(invalid, raw)
                 return@setOnPreferenceChangeListener false
             }
-            if (reload) needReload()
+            if (reload && value.toString() != preference.text.orEmpty()) needReload()
             if (value.toString() != newValue?.toString()) {
                 preference.text = value.toString()
                 return@setOnPreferenceChangeListener false
