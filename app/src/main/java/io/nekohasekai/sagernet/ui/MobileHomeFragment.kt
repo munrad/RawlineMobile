@@ -720,13 +720,21 @@ class MobileHomeFragment : ToolbarFragment() {
             if(currentTestArmed && DataStore.serviceState.connected && it.testCurrent && !it.running) {
                 val ping=it.rows.values.firstOrNull { row -> row.ok && row.latency>0 }?.latency
                 // The number stays with its unit when the line wraps.
-                currentPing=if(ping!=null && !it.cancelled) getString(R.string.qmobile_ping_success,ping).let { text -> text.substringBeforeLast(' ')+'\u00A0'+text.substringAfterLast(' ') } else getString(R.string.qmobile_unavailable)
+                val pingLine=if(ping!=null && !it.cancelled) getString(R.string.qmobile_ping_success,ping).let { text -> text.substringBeforeLast(' ')+'\u00A0'+text.substringAfterLast(' ') } else getString(R.string.qmobile_unavailable)
+                currentPing=pingLine
                 currentCheck?.text=currentPing
                 currentTestArmed=false
                 updateState()
                 currentResultJob?.cancel()
                 currentResultJob=viewLifecycleOwner.lifecycleScope.launch {
-                    kotlinx.coroutines.delay(2500)
+                    if (ping != null && !it.cancelled) {
+                        val ip = withContext(Dispatchers.IO) { lookupCurrentExitIp() }
+                        if (!ip.isNullOrEmpty() && DataStore.serviceState.connected) {
+                            currentPing = "$pingLine\n$ip"
+                            currentCheck?.text = currentPing
+                        }
+                    }
+                    kotlinx.coroutines.delay(5000)
                     currentPing=null
                     currentCheck?.text=getString(R.string.qmobile_check_connection)
                 }
@@ -845,7 +853,7 @@ class MobileHomeFragment : ToolbarFragment() {
             val tilesBottom=tilesAtBottom()
             val tilesNear = MobileHomeLayout.tilesNearList && tilesBottom == (controlAtBottom() && !landscape)
             val tilesKey="${extendedTiles()}:$tilesBottom:$tilesNear:${homeSwitchesOn()}:${controlAtBottom()}:${chipAtBottom()}:${chipNearList()}:"+
-                "${MobileHomeLayout.scrollParts}:${MobileHomeLayout.compactControl}:${MobileHomeLayout.compactTiles}:${MobileHomeLayout.hiddenSwitch}:${MobileHomeLayout.proxySwitchFirst}:${MobileHomeLayout.hiddenTiles}:${MobileHomeLayout.chipHidden}:$groupHeaderJoined"
+                "${MobileHomeLayout.scrollParts}:${MobileHomeLayout.compactControl}:${MobileHomeLayout.compactTiles}:${MobileHomeLayout.hiddenSwitch}:${MobileHomeLayout.proxySwitchFirst}:${MobileHomeLayout.hiddenTiles}:${MobileHomeLayout.chipHidden}:$groupHeaderJoined:${DataStore.showServerAddress}"
             // A moved tile bar rebuilds the screen even when the server list is the same.
             val unchanged=withContext(Dispatchers.Default) { previousStructure == structure } && renderedGroupId==focusedGroup && chromeKey?.endsWith(":$tilesKey")!=false
             if (unchanged) {
@@ -1459,6 +1467,18 @@ class MobileHomeFragment : ToolbarFragment() {
                         maxLines = 1
                         ellipsize = android.text.TextUtils.TruncateAt.END
                     })
+                    if (DataStore.showServerAddress) {
+                        val addr = profile.displayAddress()
+                        if (addr.isNotEmpty()) {
+                            labels.addView(text(addr, 11.5f, muted).apply {
+                                alpha = 0.85f
+                                includeFontPadding = false
+                                setPadding(0, 0, 0, dp(2))
+                                maxLines = 1
+                                ellipsize = android.text.TextUtils.TruncateAt.END
+                            })
+                        }
+                    }
                     labels.addView(text(profile.displayProtocol(), 12f, muted).apply {
                         includeFontPadding = false
                         setPadding(0, 0, 0, 0)
@@ -2275,5 +2295,43 @@ class MobileHomeFragment : ToolbarFragment() {
             }
         }
         sheet.show()
+    }
+
+    private var cachedExitIp: String? = null
+    private var cachedExitIpAt: Long = 0L
+    private var cachedExitProfileId: Long = -1L
+
+    private fun lookupCurrentExitIp(): String? {
+        val now = System.currentTimeMillis()
+        val pid = DataStore.currentProfile
+        if (pid == cachedExitProfileId && now - cachedExitIpAt < 30_000L && !cachedExitIp.isNullOrEmpty()) {
+            return cachedExitIp
+        }
+        for (urlStr in listOf("https://ipwho.is/", "https://ipinfo.io/json")) {
+            try {
+                val conn = (java.net.URL(urlStr).openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 3000
+                    readTimeout = 3000
+                    requestMethod = "GET"
+                    setRequestProperty("Accept", "application/json")
+                }
+                try {
+                    if (conn.responseCode in 200..299) {
+                        val text = conn.inputStream.bufferedReader().use { it.readText() }
+                        val ip = org.json.JSONObject(text).optString("ip", "").trim()
+                        if (ip.isNotEmpty()) {
+                            cachedExitIp = ip
+                            cachedExitIpAt = now
+                            cachedExitProfileId = pid
+                            return ip
+                        }
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+            } catch (_: Throwable) {
+            }
+        }
+        return null
     }
 }

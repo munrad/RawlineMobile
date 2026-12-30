@@ -19,6 +19,7 @@
     <string name="qmobile_quick_menu">Quick actions</string>
     <string name="qmobile_orb_idle">Tap to connect</string>
     <string name="qmobile_edit_layout">Edit interface</string>
+    <string name="show_server_address">Show server address</string>
     <string name="qmobile_layout_hint_move">Hold an element and drag it up or down.</string>
     <string name="qmobile_layout_hint_control">Double-tap the connection control to switch between the button and switches.</string>
     <string name="qmobile_layout_hint_tiles">Double-tap the tiles to switch between extended and standard.</string>
