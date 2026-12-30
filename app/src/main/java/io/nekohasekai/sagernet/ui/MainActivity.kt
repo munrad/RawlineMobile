@@ -227,7 +227,8 @@ class MainActivity : ThemedActivity(),
                 displayFragmentWithId(homeId)
             }
         }
-        onBackPressedDispatcher.addCallback(this, back)
+        // Not bound to the lifecycle: added again on every return to the app, it would go before the open settings' own.
+        onBackPressedDispatcher.addCallback(back)
         // From home the system itself goes to the launcher, with its own animation under the finger (Android 12 keeps the
         // task then, as moveTaskToBack does).
         if (android.os.Build.VERSION.SDK_INT >= 31) {
