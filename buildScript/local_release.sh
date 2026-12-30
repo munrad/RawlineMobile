@@ -89,6 +89,19 @@ python3 scripts/check_settings_keys.py
 ./gradlew app:testOssDebugUnitTest
 # Every core packs an APK at once; the 4 GB of gradle.properties do not hold four of them.
 ./gradlew -Dorg.gradle.jvmargs="-Xmx16g -Dfile.encoding=UTF-8" app:assembleOssRelease
+# 7-Zip packs the libraries tighter than Gradle: about 6 MB off each APK. The new contents need a new signature.
+tools=$ANDROID_HOME/build-tools/35.0.1
+for apk in "$PWD"/app/build/outputs/apk/oss/release/*.apk; do
+    libs=$work/libs
+    rm -rf "$libs"
+    unzip -qo "$apk" 'lib/*' -d "$libs"
+    7z d -tzip -bso0 -bsp0 "$apk" 'lib/*'
+    (cd "$libs" && 7z a -tzip -mx=9 -bso0 -bsp0 "$apk" lib)
+    "$tools/zipalign" -f -p 4 "$apk" "$work/aligned.apk"
+    "$tools/apksigner" sign --ks "$SIGNING_DIR/release.p12" --ks-key-alias release --ks-pass env:SIGNING_STORE_PASSWORD \
+        --out "$apk" "$work/aligned.apk"
+    rm -f "$apk.idsig"
+done
 rm -rf app/build/signing dist
 python3 buildScript/check_release_ssh.py app/build/outputs/apk/oss/release
 python3 buildScript/release_assets.py app/build/outputs/apk/oss/release dist stable
