@@ -51,6 +51,7 @@ import app.rawline.mobile.ui.ProfileSelectActivity
 import app.rawline.mobile.ui.profile.profileSettingsIntent
 import app.rawline.mobile.ui.scan.ScanClient
 import app.rawline.mobile.ui.scan.WarpFinderActivity
+import app.rawline.mobile.ui.test.TestFormat
 import app.rawline.mobile.ui.warp.WarpClient
 import app.rawline.mobile.ui.warp.WarpGenerate
 import app.rawline.mobile.ui.warp.WarpProfiles
@@ -487,31 +488,9 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         var usePsiphon = form?.handshakeRegion?.isNotEmpty() == true
         var psiphonRegion = form?.handshakeRegion?.ifEmpty { "DE" } ?: "DE"
         val psiphonRegions = listOf(
-            "DE" to "🇩🇪 Германия (DE)",
-            "NL" to "🇳🇱 Нидерланды (NL)",
-            "US" to "🇺🇸 США (US)",
-            "GB" to "🇬🇧 Великобритания (GB)",
-            "FR" to "🇫🇷 Франция (FR)",
-            "FI" to "🇫🇮 Финляндия (FI)",
-            "SE" to "🇸🇪 Швеция (SE)",
-            "CH" to "🇨🇭 Швейцария (CH)",
-            "PL" to "🇵🇱 Польша (PL)",
-            "AT" to "🇦🇹 Австрия (AT)",
-            "CA" to "🇨🇦 Канада (CA)",
-            "JP" to "🇯🇵 Япония (JP)",
-            "SG" to "🇸🇬 Сингапур (SG)",
-            "CZ" to "🇨🇿 Чехия (CZ)",
-            "ES" to "🇪🇸 Испания (ES)",
-            "IT" to "🇮🇹 Италия (IT)",
-            "NO" to "🇳🇴 Норвегия (NO)",
-            "RO" to "🇷🇴 Румыния (RO)",
-            "EE" to "🇪🇪 Эстония (EE)",
-            "LV" to "🇱🇻 Латвия (LV)",
-            "LT" to "🇱🇹 Литва (LT)",
-            "BG" to "🇧🇬 Болгария (BG)",
-            "IE" to "🇮🇪 Ирландия (IE)",
-            "AU" to "🇦🇺 Австралия (AU)",
-        )
+            "DE", "NL", "US", "GB", "FR", "FI", "SE", "CH", "PL", "AT", "CA", "JP",
+            "SG", "CZ", "ES", "IT", "NO", "RO", "EE", "LV", "LT", "BG", "IE", "AU",
+        ).map { it to "${TestFormat.flag(it)} ${TestFormat.countryName(it)} ($it)" }
 
         fun note(text: String, indent: Int = 0) = TextView(context).apply {
             this.text = text
