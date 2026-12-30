@@ -1762,7 +1762,15 @@ class ConfigGenerator @JvmOverloads constructor(
                 ),
             ), RouteRuleOriginKind.TUN_GUARD)
         }
-        append(jsonObjectOf("action" to "sniff").also { if (!settings.sniffRouteOnly) it["override_destination"] = true }, RouteRuleOriginKind.SNIFF)
+        val skipTcpSniff = settings.sniffRouteOnly && state.endpoints.isNotEmpty() && !rulesNeedTcpSniff(profileRules)
+        if (skipTcpSniff) {
+            // Keep UDP (DNS/QUIC) and TCP/53 DNS sniffing, while letting non-DNS TCP flows use sing-box's
+            // L3 PreMatchFlow directly into WireGuard/VPN endpoints without double TCP termination.
+            append(jsonObjectOf("network" to "udp", "action" to "sniff"), RouteRuleOriginKind.SNIFF)
+            append(jsonObjectOf("network" to "tcp", "port" to 53, "action" to "sniff"), RouteRuleOriginKind.SNIFF)
+        } else {
+            append(jsonObjectOf("action" to "sniff").also { if (!settings.sniffRouteOnly) it["override_destination"] = true }, RouteRuleOriginKind.SNIFF)
+        }
         if (settings.resolveDomainStrategy.isNotEmpty()) {
             append(jsonObjectOf("inbound" to JsonArray.of(Tags.MIXED_IN, "http-in", captureInbound), "action" to "resolve", "strategy" to settings.resolveDomainStrategy), RouteRuleOriginKind.RESOLVE)
         }
@@ -1827,6 +1835,38 @@ class ConfigGenerator @JvmOverloads constructor(
         routeObj["default_domain_resolver"] = directDomainResolver(buildContext)
         if (settings.vpnMode) routeObj["auto_detect_interface"] = true
         state.coreConfig["route"] = routeObj
+    }
+
+    private fun rulesNeedTcpSniff(rules: List<JsonObject>): Boolean {
+        for (rule in rules) {
+            if (rule.string("type") == "logical") {
+                val sub = rule.array("rules").filterIsInstance<JsonObject>()
+                if (rulesNeedTcpSniff(sub)) return true
+                continue
+            }
+            val net = rule["network"]
+            val allowsTcp = when (net) {
+                null -> true
+                is String -> net.equals("tcp", ignoreCase = true)
+                is JsonArray -> net.any { it.toString().equals("tcp", ignoreCase = true) }
+                else -> true
+            }
+            if (!allowsTcp) continue
+            if (rule.contains("domain") || rule.contains("domain_suffix") || rule.contains("domain_keyword") ||
+                rule.contains("domain_regex") || rule.contains("geosite") || rule.contains("rule_set") ||
+                rule.contains("client")
+            ) return true
+            if (rule.contains("protocol")) {
+                val proto = rule["protocol"]
+                val nonDns = when (proto) {
+                    is String -> !proto.equals("dns", ignoreCase = true)
+                    is JsonArray -> proto.any { !it.toString().equals("dns", ignoreCase = true) }
+                    else -> true
+                }
+                if (nonDns) return true
+            }
+        }
+        return false
     }
 
     /**
