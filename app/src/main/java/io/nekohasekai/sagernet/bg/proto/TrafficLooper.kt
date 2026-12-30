@@ -1,5 +1,6 @@
 package app.rawline.mobile.bg.proto
 
+import android.os.SystemClock
 import app.rawline.mobile.aidl.SpeedDisplayData
 import app.rawline.mobile.aidl.TrafficData
 import app.rawline.mobile.aidl.TrafficDataBatch
@@ -23,6 +24,8 @@ class TrafficLooper(val data: BaseService.Data, private val sc: CoroutineScope) 
 
     companion object {
         private const val TRAFFIC_BATCH_SIZE = 500
+        /** What a killed process may lose of the profiles' traffic. */
+        private const val SAVE_EVERY_MS = 5 * 60_000L
     }
 
     /** One profile's totals: [rx]/[tx] as shown, [persistedRx]/[persistedTx] what the database already holds. */
@@ -76,14 +79,8 @@ class TrafficLooper(val data: BaseService.Data, private val sc: CoroutineScope) 
             } catch (e: Throwable) {
                 Logs.w(e)
             }
-            val traffic = ArrayList<TrafficData>()
-            SagerDatabase.instance.runInTransaction {
-                for (item in profiles.values) {
-                    if (item.id <= 0L) continue
-                    persist(item)
-                    traffic.add(TrafficData(id = item.id, rx = item.rx, tx = item.tx))
-                }
-            }
+            persistAll()
+            val traffic = profiles.values.filter { it.id > 0L }.map { TrafficData(id = it.id, rx = it.rx, tx = it.tx) }
             if (traffic.isNotEmpty()) GroupSort.repositionLater(traffic.map { it.id }, SortInput.TRAFFIC)
             data.proxy?.trafficMap?.values?.forEach { entities ->
                 for (entity in entities) profiles[entity.id]?.let {
@@ -97,6 +94,32 @@ class TrafficLooper(val data: BaseService.Data, private val sc: CoroutineScope) 
             }
         }
         Logs.d("finally traffic post done")
+    }
+
+    /**
+     * Stores the totals so far: a killed process or a phone turned off never reaches [stop]. [count] asks the core for
+     * its counters first; while the loop ticks they are at most a second old.
+     */
+    suspend fun save(count: Boolean = true) {
+        if (DataStore.disableTrafficStats) return
+        try {
+            stateMutex.withLock {
+                if (count) {
+                    collect()
+                    // The next tick still has to show what this one counted.
+                    for (item in profiles.values) if (item.changed) item.credited = true
+                }
+                persistAll()
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Logs.w(e)
+        }
+    }
+
+    private fun persistAll() = SagerDatabase.instance.runInTransaction {
+        for (item in profiles.values) if (item.id > 0L) persist(item)
     }
 
     /** Writes what moved since the last write as an increment, so traffic credited meanwhile (speed tests) stays. */
@@ -193,6 +216,7 @@ class TrafficLooper(val data: BaseService.Data, private val sc: CoroutineScope) 
     private suspend fun loop() {
         val delayMs = 1000L
         val profileTrafficStatistics = !DataStore.disableTrafficStats
+        var savedAt = SystemClock.elapsedRealtime()
 
         while (currentCoroutineContext().isActive) {
             val proxy = data.proxy
@@ -203,8 +227,14 @@ class TrafficLooper(val data: BaseService.Data, private val sc: CoroutineScope) 
             // Nothing shows the speed with the screen off: stop waking the core until it is on again (#18).
             val screenOn = data.notification?.screenOn
             if (screenOn != null && !screenOn.value) {
-                screenOn.first { it }
+                // The timeout runs on a clock that stands still in deep sleep: it never wakes the phone.
+                if (withTimeoutOrNull(SAVE_EVERY_MS) { screenOn.first { it } } == null) save()
+                savedAt = SystemClock.elapsedRealtime()
                 continue
+            }
+            if (SystemClock.elapsedRealtime() - savedAt >= SAVE_EVERY_MS) {
+                save(count = false)
+                savedAt = SystemClock.elapsedRealtime()
             }
 
             val snapshot = stateMutex.withLock {

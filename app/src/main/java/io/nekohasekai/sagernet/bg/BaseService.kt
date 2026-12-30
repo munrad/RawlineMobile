@@ -88,7 +88,10 @@ class BaseService {
             // Stopped behind the kill switch, only the switch going off matters.
             if (state == State.Stopped && intent.action != Action.KILL_SWITCH_OFF && intent.action != Action.KILL_SWITCH_RELEASE) return@broadcastReceiver
             when (intent.action) {
-                Intent.ACTION_SHUTDOWN -> service.persistStats()
+                // The phone waits for this receiver, so the write is done before it returns.
+                Intent.ACTION_SHUTDOWN -> runCatching {
+                    runBlocking(Dispatchers.IO) { withTimeoutOrNull(3000) { proxy?.looper?.save() } }
+                }.onFailure { Logs.w(it) }
                 Action.RELOAD -> service.reload()
                 Action.CLOSE -> service.stopRunner()
                 Action.SWITCH_NEXT -> service.switchRelative(1)
@@ -621,7 +624,10 @@ class BaseService {
                         startInPlace -> startProxy()
                         finishRestart -> startRunner()
                         trafficBlocked -> holdBlocked()
-                        else -> stopSelf() // stop the service if nothing has bound to it
+                        else -> {
+                            VpnKeeper.stop(this@Interface)
+                            stopSelf() // stop the service if nothing has bound to it
+                        }
                     }
                 } catch (error: Throwable) {
                     recordCleanupFailure("service-finish", error)
@@ -651,10 +657,6 @@ class BaseService {
                 DataStore.serviceErrorRuleSets = ruleSets
             }
             stopRunner(false, message)
-        }
-
-        fun persistStats() {
-            // TODO NEW save app stats?
         }
 
         // networks
@@ -857,6 +859,7 @@ class BaseService {
 
                     withContext(coreDispatcher) { startProcesses() }
                     data.changeState(State.Connected)
+                    if (this@Interface is VpnService) VpnKeeper.start(this@Interface)
                     runCatching { watchWifiRules(proxy) }.onFailure { Logs.w(it) }
 
                     lateInit()

@@ -482,6 +482,11 @@
         </service>
 
         <service
+            android:name="app.rawline.mobile.bg.VpnKeeper"
+            android:exported="false"
+            android:process=":bg" />
+
+        <service
             android:name="app.rawline.mobile.bg.RootTunService"
             android:exported="false"
             android:foregroundServiceType="systemExempted"

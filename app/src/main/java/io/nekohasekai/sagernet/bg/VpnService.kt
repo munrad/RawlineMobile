@@ -137,6 +137,7 @@ class VpnService : BaseVpnService(),
             runCatching { unregisterReceiver(data.receiver) }
             data.closeReceiverRegistered = false
         }
+        VpnKeeper.stop(this)
         stopSelf()
     }
 
