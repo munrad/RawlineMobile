@@ -104,15 +104,17 @@ class MobileHomeFragment : ToolbarFragment() {
             host().toggleService()
         }
     }
-    /** A dot in the accent colour on the updates tile while a newer version is offered. */
+    /** A white dot at the top-right corner of the updates tile while a newer version is offered. */
     private fun updateUpdatesBadge() {
         val tile=updatesTile ?: return
         val offered=DataStore.updateCheckAuto && UpdateDiscovery.available.value!=null
         tile.foreground=if(!offered) null else object:android.graphics.drawable.Drawable() {
-            private val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color=MobilePalette.accent(tile.context) }
+            private val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (MobilePalette.light) MobilePalette.accent(tile.context) else Color.WHITE
+            }
             override fun draw(canvas: android.graphics.Canvas) {
                 val r=dp(4).toFloat()
-                canvas.drawCircle(bounds.right-r-dp(5),bounds.top+r+dp(5),r,paint)
+                canvas.drawCircle(bounds.right-r-dp(2),bounds.top+r+dp(2),r,paint)
             }
             override fun setAlpha(alpha: Int) {}
             override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
@@ -909,10 +911,13 @@ class MobileHomeFragment : ToolbarFragment() {
                     popup.menu.add(R.string.route_profile_quick_switch).setOnMenuItemClickListener { routingMenu(anchor); true }
                     // The menu has a width limit: the long label was cut short.
                     popup.menu.add(R.string.qmobile_groups_menu).setOnMenuItemClickListener { subscriptionsMenu(anchor); true }
-                    // The same dot the corner button shows, on the item it is about.
+                    // The same white dot at top-right of the label on the item it is about.
                     val updates=getString(R.string.qmobile_updates)
-                    val title=if(DataStore.updateCheckAuto && UpdateDiscovery.available.value!=null) android.text.SpannableString("$updates  ●").apply {
-                        setSpan(android.text.style.ForegroundColorSpan(MobilePalette.accent(requireContext())),updates.length+2,length,0)
+                    val title=if(DataStore.updateCheckAuto && UpdateDiscovery.available.value!=null) android.text.SpannableString("$updates ●").apply {
+                        val dotColor = if (MobilePalette.light) MobilePalette.accent(requireContext()) else Color.WHITE
+                        setSpan(android.text.style.ForegroundColorSpan(dotColor), updates.length + 1, length, 0)
+                        setSpan(android.text.style.SuperscriptSpan(), updates.length + 1, length, 0)
+                        setSpan(android.text.style.RelativeSizeSpan(0.7f), updates.length + 1, length, 0)
                     } else updates
                     popup.menu.add(title).setOnMenuItemClickListener { updatesMenu(anchor); true }
                     popup.show()
@@ -2280,31 +2285,50 @@ class MobileHomeFragment : ToolbarFragment() {
         val context=requireContext()
         val rows=LinearLayout(context).apply { orientation=LinearLayout.VERTICAL }
         val content = ScrollView(MobilePalette.scrollContext(context)).apply {
-            MobilePalette.showScrollIndicator(this)
+            isVerticalScrollBarEnabled = false
             addView(rows)
         }
-        val window=android.widget.PopupWindow(MobilePalette.insetPopupScroller(content),minOf(resources.displayMetrics.widthPixels-dp(32),dp(340)),ViewGroup.LayoutParams.WRAP_CONTENT,true).apply {
-            setBackgroundDrawable(androidx.core.content.ContextCompat.getDrawable(context,R.drawable.bg_popup_menu))
+        val popupContent = MobilePalette.insetPopupScroller(content)
+        val window=android.widget.PopupWindow(popupContent,minOf(resources.displayMetrics.widthPixels-dp(24),dp(360)),ViewGroup.LayoutParams.WRAP_CONTENT,true).apply {
+            setBackgroundDrawable(MobilePalette.frostedShape(context))
             animationStyle=R.style.PopupMenuAnimation
             elevation=dp(8).toFloat()
         }
-        fun row(title: String, checked: Boolean? = null, enabled: Boolean = true, click: () -> Unit = {}) {
-            rows.addView(LinearLayout(context).apply {
+        fun row(title: CharSequence, checked: Boolean? = null, enabled: Boolean = true, dot: Boolean = false, click: () -> Unit = {}) {
+            val container = FrameLayout(context)
+            val line = LinearLayout(context).apply {
                 orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL
-                minimumHeight=dp(48);setPadding(dp(16),dp(8),dp(12),dp(8))
-                addView(text(title,15f,if(enabled) MobilePalette.text else MobilePalette.muted).apply { setPadding(0,0,dp(8),0) },LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
+                minimumHeight=dp(48);setPadding(dp(16),dp(8),dp(14),dp(8))
+                addView(text(title.toString(),15f,if(enabled) MobilePalette.text else MobilePalette.muted).apply {
+                    text = title
+                    setPadding(0,0,dp(8),0)
+                },LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
                 if(checked!=null) addView(android.widget.CheckBox(context).apply {
                     isChecked=checked;isClickable=false;isFocusable=false
                 })
-                if(enabled) { isClickable=true;MobileFeedback.apply(this);setOnClickListener { window.dismiss();click() } }
-            })
+            }
+            container.addView(line, FrameLayout.LayoutParams(-1, -2))
+            if (dot) {
+                val dotSize = dp(7)
+                container.addView(View(context).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(if (MobilePalette.light) MobilePalette.accent(context) else Color.WHITE)
+                    }
+                }, FrameLayout.LayoutParams(dotSize, dotSize, Gravity.TOP or Gravity.END).apply {
+                    topMargin = dp(8); marginEnd = dp(10)
+                })
+            }
+            if(enabled) { container.isClickable=true;MobileFeedback.apply(container);container.setOnClickListener { window.dismiss();click() } }
+            rows.addView(container, LinearLayout.LayoutParams(-1, -2))
         }
         row(getString(R.string.allow_beta_update),DataStore.allowBetaUpdate) { DataStore.allowBetaUpdate=!DataStore.allowBetaUpdate;UpdateDiscovery.refresh() }
         row(getString(R.string.update_home_auto),DataStore.updateCheckAuto) { DataStore.updateCheckAuto=!DataStore.updateCheckAuto;UpdateDiscovery.refresh() }
-        row(getString(R.string.update_check)) { UpdateActivity.start(context) }
-        // A found version sits right under the check, the installed one below a line.
-        UpdateDiscovery.available.value?.takeIf { DataStore.updateCheckAuto }?.let { offer ->
-            row(getString(R.string.update_home_banner,offer.versionName)) { UpdateActivity.start(context,offer) }
+        val offered = UpdateDiscovery.available.value?.takeIf { DataStore.updateCheckAuto }
+        if (offered != null) {
+            row(getString(R.string.update_home_banner, offered.versionName), dot = true) { UpdateActivity.start(context, offered) }
+        } else {
+            row(getString(R.string.update_check)) { UpdateActivity.start(context) }
         }
         rows.addView(View(context).apply { setBackgroundColor(MobilePalette.outline) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,maxOf(1,dp(1)/2)).apply { setMargins(dp(16),dp(4),dp(16),dp(4)) })
@@ -2316,9 +2340,9 @@ class MobileHomeFragment : ToolbarFragment() {
             val frame = android.graphics.Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
             (position[1] - frame.top).coerceAtLeast(1)
         } else window.getMaxAvailableHeight(anchor).coerceAtLeast(1)
-        content.measure(View.MeasureSpec.makeMeasureSpec(window.width, View.MeasureSpec.EXACTLY),
+        popupContent.measure(View.MeasureSpec.makeMeasureSpec(window.width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST))
-        window.height = content.measuredHeight
+        window.height = popupContent.measuredHeight
         window.showAsDropDown(anchor, 0, if (above) -anchor.height - window.height else 0)
     }
     private fun subscriptionsMenu(anchor: View) {
