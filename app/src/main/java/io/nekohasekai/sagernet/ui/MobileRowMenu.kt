@@ -51,6 +51,8 @@ class MobileRowMenu(private val context: Context) {
             ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
             setBackgroundDrawable(MobilePalette.popupShape(context))
             MobileScreenMotion.animate(this, context)
+            // Without an anchor Android does not cut the fade short when the screen goes, and the window leaks.
+            exitTransition = null
             elevation = dp(8).toFloat()
         }
         val frame = android.graphics.Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
