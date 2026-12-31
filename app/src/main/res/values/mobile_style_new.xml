@@ -228,11 +228,9 @@
     </style>
     <style name="MobilePopupMenuMaterial" parent="Widget.MaterialComponents.PopupMenu">
         <item name="android:popupBackground">@drawable/m3_popup_menu</item>
-        <item name="android:popupAnimationStyle">@style/MobilePopupMaterial</item>
-    </style>
-    <style name="MobilePopupMaterial">
-        <item name="android:windowEnterAnimation">@anim/popup_material_enter</item>
-        <item name="android:windowExitAnimation">@anim/popup_exit</item>
+        <!-- In place of Android's own transitions; a popupAnimationStyle would play over them. -->
+        <item name="android:popupEnterTransition">@transition/m3_menu_enter</item>
+        <item name="android:popupExitTransition">@transition/m3_menu_exit</item>
     </style>
     <style name="MobileSheetMaterial">
         <item name="android:windowEnterAnimation">@anim/sheet_material_enter</item>

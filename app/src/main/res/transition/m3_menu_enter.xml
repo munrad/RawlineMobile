@@ -1,0 +1,5 @@
+<!-- A menu grows whole out of the control that opened it, without bouncing: the timing of the Material 3 menu. -->
+<transitionSet xmlns:android="http://schemas.android.com/apk/res/android" android:transitionOrdering="together">
+    <fade android:duration="60" />
+    <transition class="app.rawline.mobile.ui.MobileMenuGrow" android:duration="120" android:interpolator="@android:interpolator/linear_out_slow_in" />
+</transitionSet>

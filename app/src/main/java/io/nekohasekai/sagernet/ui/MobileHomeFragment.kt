@@ -2316,7 +2316,7 @@ class MobileHomeFragment : ToolbarFragment() {
         val popupContent = MobilePalette.insetPopupScroller(content)
         val window=android.widget.PopupWindow(popupContent,minOf(resources.displayMetrics.widthPixels-dp(24),dp(360)),ViewGroup.LayoutParams.WRAP_CONTENT,true).apply {
             setBackgroundDrawable(if(MobileStyle.material) MobilePalette.popupShape(context) else MobilePalette.frostedShape(context))
-            animationStyle=MobileScreenMotion.popup
+            MobileScreenMotion.animate(this,context)
             elevation=dp(8).toFloat()
         }
         fun row(title: CharSequence, checked: Boolean? = null, enabled: Boolean = true, dot: Boolean = false, click: () -> Unit = {}) {

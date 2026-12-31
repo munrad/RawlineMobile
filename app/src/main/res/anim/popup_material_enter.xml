@@ -1,6 +1,0 @@
-<!-- Out of the control that opened it, a little past its size and back: the expressive fast spring as a curve. -->
-<set xmlns:android="http://schemas.android.com/apk/res/android">
-    <alpha android:fromAlpha="0" android:toAlpha="1" android:duration="100" android:interpolator="@android:interpolator/linear" />
-    <scale android:fromXScale=".85" android:toXScale="1" android:fromYScale=".7" android:toYScale="1" android:pivotX="85%" android:pivotY="0%"
-        android:duration="350" android:interpolator="@interpolator/m3_fast_spatial" />
-</set>

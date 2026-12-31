@@ -53,7 +53,7 @@ object MobileSelector {
         ).apply {
             setBackgroundDrawable(background)
             elevation = dp(8).toFloat()
-            if (MobileStyle.material) animationStyle = MobileScreenMotion.popup
+            if (MobileStyle.material) MobileScreenMotion.animate(this, anchor.context)
             isOutsideTouchable = true
         }
         list.setOnItemClickListener { _, _, index, _ -> if(enabled(index)) { popup.dismiss(); onSelect(index) } }

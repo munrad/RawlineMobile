@@ -4,9 +4,12 @@ import android.animation.Animator
 import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.app.Activity
+import android.content.Context
 import android.os.Build
+import android.transition.TransitionInflater
 import android.view.View
 import android.view.animation.AnimationUtils
+import android.widget.PopupWindow
 import androidx.fragment.app.Fragment
 import app.rawline.mobile.R
 
@@ -20,8 +23,14 @@ object MobileScreenMotion {
         window.attributes = window.attributes.apply { preferredDisplayModeId = fastest.modeId }
     }
 
-    /** For a popup window made in code. */
-    val popup get() = if (MobileStyle.material) R.style.MobilePopupMaterial else R.style.PopupMenuAnimation
+    /** For a popup window made in code. Material You opens it as its menus: out of the anchor. */
+    fun animate(popup: PopupWindow, context: Context) {
+        if (!MobileStyle.material) { popup.animationStyle = R.style.PopupMenuAnimation; return }
+        popup.animationStyle = 0
+        val inflater = TransitionInflater.from(context)
+        popup.enterTransition = inflater.inflateTransition(R.transition.m3_menu_enter)
+        popup.exitTransition = inflater.inflateTransition(R.transition.m3_menu_exit)
+    }
 
     private var themeShot: android.graphics.Bitmap? = null
     /** A theme change recreates the whole screen: the old picture stays on top until the new one is ready, then fades. */

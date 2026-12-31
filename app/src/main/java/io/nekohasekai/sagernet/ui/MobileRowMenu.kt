@@ -50,7 +50,7 @@ class MobileRowMenu(private val context: Context) {
         val popup = PopupWindow(content, minOf(metrics.widthPixels - dp(32), dp(320)),
             ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
             setBackgroundDrawable(MobilePalette.popupShape(context))
-            animationStyle = MobileScreenMotion.popup
+            MobileScreenMotion.animate(this, context)
             elevation = dp(8).toFloat()
         }
         val frame = android.graphics.Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
@@ -61,6 +61,7 @@ class MobileRowMenu(private val context: Context) {
         // Below the row, or as far up as the screen's lower edge asks for.
         val top = minOf(place[1] + anchor.height, frame.bottom - dp(16) - popup.height).coerceAtLeast(frame.top + dp(16))
         window = popup
+        // Not anchored: the rows it opens on come and go while it is open.
         popup.showAtLocation(anchor, Gravity.TOP or Gravity.START, place[0] + dp(16), top)
         anchor.closeWithScreen(popup)
     }
