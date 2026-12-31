@@ -32,6 +32,7 @@ class AccountLabFragment : PreferenceFragmentCompat() {
     private var tab = 0
     private var rows: Pair<List<Row>, List<Row>>? = null
     private var pendingExportPayload: String? = null
+    private var toolbarImportBtn: android.view.View? = null
 
     private val saveExportFile = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val payload = pendingExportPayload ?: return@registerForActivityResult
@@ -76,6 +77,7 @@ class AccountLabFragment : PreferenceFragmentCompat() {
 
     override fun onViewCreated(view: android.view.View, state: Bundle?) {
         super.onViewCreated(view, state)
+        attachImportToolbarButton()
         // The accounts as last seen are there from the first frame; onResume reads them again.
         val known = seen
         if (known != null) { rows = known; build(known.first, known.second) } else FirstFrame.hold(view) { rows != null }
@@ -186,9 +188,38 @@ class AccountLabFragment : PreferenceFragmentCompat() {
         if (allRows.isNotEmpty()) {
             add(preferenceScreen, ru("Экспорт привязок (файл / QR)"), R.drawable.ic_mobile_qr) { showExportDialog(allRows) }
         }
-        add(preferenceScreen, ru("Импорт привязок (файл / QR)"), R.drawable.ic_mobile_backup) { showImportDialog() }
 
         view?.let { MobileSettingsStyle.apply(this, it) }
+    }
+
+    private fun attachImportToolbarButton() {
+        val toolbar = (parentFragment as? ToolbarFragment)?.toolbar
+            ?: activity?.findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)
+            ?: return
+        toolbarImportBtn?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        val density = resources.displayMetrics.density
+        val size = (44 * density).toInt()
+        val btn = ImageButton(requireContext()).apply {
+            setImageResource(R.drawable.ic_mobile_backup)
+            imageTintList = android.content.res.ColorStateList.valueOf(MobilePalette.text)
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            contentDescription = ru("Импорт привязок (файл / QR)")
+            MobileFeedback.apply(this)
+            setOnClickListener { showImportDialog() }
+        }
+        toolbar.addView(
+            btn,
+            androidx.appcompat.widget.Toolbar.LayoutParams(
+                size, size, android.view.Gravity.END or android.view.Gravity.CENTER_VERTICAL,
+            ).apply { marginEnd = (6 * density).toInt() },
+        )
+        toolbarImportBtn = btn
+    }
+
+    override fun onDestroyView() {
+        toolbarImportBtn?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+        toolbarImportBtn = null
+        super.onDestroyView()
     }
 
     private fun unlinkVk(slot: String) = MobileAlertDialogBuilder(requireContext()).setTitle(ru("Отвязать VK"))

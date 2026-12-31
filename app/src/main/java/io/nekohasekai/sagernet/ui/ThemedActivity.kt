@@ -135,6 +135,15 @@ abstract class ThemedActivity : AppCompatActivity, androidx.preference.Preferenc
             setBackgroundColor(MobilePalette.toolbar)
             setTitleTextColor(MobilePalette.text)
             navigationIcon?.setTint(MobilePalette.navigation)
+            post {
+                for (i in 0 until childCount) {
+                    val tv = getChildAt(i) as? TextView ?: continue
+                    tv.maxLines = 1
+                    androidx.core.widget.TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+                        tv, 13, if (MobileStyle.material) 22 else 20, 1, android.util.TypedValue.COMPLEX_UNIT_SP,
+                    )
+                }
+            }
         }
     }
 

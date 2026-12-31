@@ -249,6 +249,14 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
                 true
             }
         }
+        pref<Preference>(KEY_FIND_ENDPOINT).apply {
+            title = ru("Найти рабочий адрес WARP")
+            summary = ru("Подберёт рабочую конечную точку Cloudflare для вашей сети.")
+            setOnPreferenceClickListener {
+                openEndpointFinder()
+                true
+            }
+        }
         showRows()
 
         // editWarpApiHosts (dialog_manage_routes.cpp:51-81): shows the default host while empty, saves normalised.
@@ -341,7 +349,7 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         val category = pref<PreferenceCategory>(KEY_PROFILES)
         for (index in category.preferenceCount - 1 downTo 0) {
             val row = category.getPreference(index)
-            if (row.key != KEY_PROFILE_CREATE) category.removePreference(row)
+            if (row.key != KEY_PROFILE_CREATE && row.key != KEY_FIND_ENDPOINT) category.removePreference(row)
         }
         for (row in rows) category.addPreference(Preference(requireContext()).apply {
             key = "warpProfile" + row.id
@@ -552,9 +560,10 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         fun mode() = kinds.findViewById<View>(kinds.checkedRadioButtonId)?.tag as? String ?: WarpClient.MODE_AUTO
         lateinit var serverRow: TextView
         lateinit var regionRow: TextView
+        fun supportsPsiphon() = mode() == WarpClient.MODE_AUTO || mode() == WarpClient.TUNNEL_MASQUE
         fun showServer() {
-            if (usePsiphon && mode() != WarpClient.TUNNEL_MASQUE) {
-                kinds.findViewWithTag<View>(WarpClient.TUNNEL_MASQUE)?.let { kinds.check(it.id) }
+            if (usePsiphon && !supportsPsiphon()) {
+                usePsiphon = false
             }
             serverRow.text = ru("Подключать") + ": " + when {
                 usePsiphon -> ru("Смена региона через Psiphon (напрямую)")
@@ -573,7 +582,8 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             handshakeNote.text = ru(
                 when {
                     usePsiphon -> "Psiphon откроет туннель в выбранной стране, а весь трафик пойдёт напрямую через Cloudflare WARP. Свой сервер не нужен."
-                    server <= 0 -> "Регион останется вашим. Чтобы сменить его, выберите Psiphon или сервер в нужной стране."
+                    server <= 0 -> if (supportsPsiphon()) "Регион останется вашим. Чтобы сменить его, выберите Psiphon или сервер в нужной стране."
+                        else "Регион останется вашим. Смена региона через Psiphon доступна только для MASQUE."
                     direct -> "Регион станет как у сервера, а трафик пойдёт напрямую, на скорости вашего интернета. Сервер нужен только на время подключения. Подключайтесь к готовой цепочке."
                     masque == View.VISIBLE -> "Регион станет как у сервера, но весь трафик пойдёт через него. Включите галку выше, чтобы трафик шёл напрямую."
                     else -> "Регион станет как у сервера, но весь трафик пойдёт через него. Менять регион и пускать трафик напрямую умеет только MASQUE."
@@ -583,10 +593,12 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         handshakeOnly.setOnCheckedChangeListener { _, _ -> showServer() }
         kinds.setOnCheckedChangeListener { _, _ -> showServer() }
         serverRow = link {
-            val choices = arrayListOf(
-                ru("Напрямую, без сервера"),
-                ru("Смена региона через Psiphon (напрямую)"),
-            )
+            val allowPsiphon = supportsPsiphon()
+            val choices = arrayListOf(ru("Напрямую, без сервера"))
+            val psiphonIndex = if (allowPsiphon) {
+                choices.add(ru("Смена региона через Psiphon (напрямую)"))
+                choices.lastIndex
+            } else -1
             if (serverId > 0) choices.add(serverName)
             choices.add(ru("Выбрать другой сервер"))
             MobileAlertDialogBuilder(context).setTitle(ru("Подключать"))
@@ -596,9 +608,12 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
                             usePsiphon = false
                             server = 0L
                         }
-                        index == 1 -> {
+                        index == psiphonIndex -> {
                             usePsiphon = true
                             server = 0L
+                            if (mode() == WarpClient.MODE_AUTO) {
+                                kinds.findViewWithTag<View>(WarpClient.TUNNEL_MASQUE)?.let { kinds.check(it.id) }
+                            }
                         }
                         index == choices.lastIndex -> {
                             usePsiphon = false
@@ -689,9 +704,19 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             model.pickedServer = 0L
             onServerPicked?.invoke(it)
         }
+        val maxScrollHeight = (resources.displayMetrics.heightPixels * 0.56f).toInt()
+        val scroll = object : ScrollView(context) {
+            override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(maxScrollHeight, MeasureSpec.AT_MOST))
+            }
+        }.apply {
+            isFillViewport = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            addView(box)
+        }
         formDialog = MobileAlertDialogBuilder(context)
             .setTitle(ru("Добавить WARP"))
-            .setView(ScrollView(context).apply { addView(box) })
+            .setView(scroll)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(ru("Проверить и добавить")) { _, _ ->
                 val filled = read()
@@ -755,8 +780,8 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
             builder.setTitle(ru("WARP не добавлен")).setMessage(draft.reason)
                 .setPositiveButton(ru("Повторить")) { _, _ -> model.prepare(request) }
                 .setNegativeButton(android.R.string.cancel) { _, _ -> model.outcome.value = null }
-            // The address search dials directly, so it only helps a WARP used without a server.
-            if (outbound != null && request.serverId <= 0) builder.setNeutralButton(ru("Найти рабочий адрес")) { _, _ ->
+            // The address search dials directly, so it helps direct WARP and handover-only WARP.
+            if (outbound != null && (request.serverId <= 0 || request.handshakeOnly)) builder.setNeutralButton(ru("Найти рабочий адрес")) { _, _ ->
                 model.outcome.value = null
                 request.draft = outbound
                 model.pending = request
@@ -766,9 +791,50 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         outcomeDialog = builder.show()
     }
 
+    private fun openEndpointFinder() {
+        val savedRows = rows.filter { it.id > 0L }
+        val target = savedRows.firstOrNull { it.id == chosen } ?: savedRows.firstOrNull()
+        if (target == null) {
+            (activity as? app.rawline.mobile.ui.ThemedActivity)?.snackbar(ru("Сначала добавьте WARP, затем подберите рабочий адрес."))?.show()
+            return
+        }
+        if (savedRows.size == 1) {
+            model.pending = null
+            warpFinder.launch(WarpFinderActivity.Request(target.id))
+            return
+        }
+        val labels = savedRows.map { "${it.name} (${it.mode})" }
+        app.rawline.mobile.ui.MobileSelector.show(
+            requireContext(),
+            ru("Выберите WARP"),
+            labels,
+            savedRows.indexOfFirst { it.id == target.id }.coerceAtLeast(0),
+        ) { idx ->
+            model.pending = null
+            warpFinder.launch(WarpFinderActivity.Request(savedRows[idx].id))
+        }
+    }
+
     /** Only addresses that already opened a page are offered, so the chosen one needs no second check. */
     private fun applyToDraft(choice: WarpFinderActivity.Choice) {
-        val request = model.pending ?: return
+        val request = model.pending
+        if (request == null) {
+            if (choice.profileId > 0L) {
+                lifecycleScope.launch {
+                    val updated = withContext(Dispatchers.IO) {
+                        val entity = ProfileManager.getProfile(choice.profileId) ?: return@withContext false
+                        if (!ScanProfiles.applyWarpEndpoint(entity, choice.entry, choice.junk, choice.http2)) return@withContext false
+                        ProfileManager.updateProfile(entity)
+                        true
+                    }
+                    if (updated && isAdded) {
+                        reload()
+                        (activity as? app.rawline.mobile.ui.ThemedActivity)?.snackbar(ru("Адрес WARP обновлён"))?.show()
+                    }
+                }
+            }
+            return
+        }
         model.pending = null
         val entity = ProxyEntity(id = 0L).putOutbound(request.draft ?: return)
         if (ScanProfiles.applyWarpEndpoint(entity, choice.entry, choice.junk, choice.http2)) model.save(request, entity.outbound)
@@ -780,6 +846,7 @@ class WarpSettingsFragment : SettingsScreenFragment(R.xml.settings_warp) {
         const val KEY_ABOUT = "warpAbout"
         const val KEY_PROFILES = "warpProfiles"
         const val KEY_PROFILE_CREATE = "warpCreate"
+        const val KEY_FIND_ENDPOINT = "warpFindEndpoint"
         const val KEY_EXTRA = "warpExtra"
     }
 }

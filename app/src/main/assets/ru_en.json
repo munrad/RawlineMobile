@@ -1803,5 +1803,14 @@
 "Страна Psiphon": "Psiphon country",
 "Psiphon откроет туннель в выбранной стране, а весь трафик пойдёт напрямую через Cloudflare WARP. Свой сервер не нужен.": "Psiphon opens the tunnel in the chosen country, and all traffic goes directly through Cloudflare WARP. You need no server of your own.",
 "Регион останется вашим. Чтобы сменить его, выберите Psiphon или сервер в нужной стране.": "The region stays yours. To change it, choose Psiphon or a server in the country you need.",
-"Регион станет как у сервера, а трафик пойдёт напрямую, на скорости вашего интернета. Сервер нужен только на время подключения. Подключайтесь к готовой цепочке.": "The region becomes the server's, and the traffic goes directly at your own line's speed. The server is needed only while connecting. Connect to the ready chain."
+"Регион станет как у сервера, а трафик пойдёт напрямую, на скорости вашего интернета. Сервер нужен только на время подключения. Подключайтесь к готовой цепочке.": "The region becomes the server's, and the traffic goes directly at your own line's speed. The server is needed only while connecting. Connect to the ready chain.",
+"Тест выходного IP": "Exit IP test",
+"Спидтест": "Speed test",
+"Найти рабочий адрес WARP": "Find a working WARP address",
+"Подберёт рабочую конечную точку Cloudflare для вашей сети.": "Finds a Cloudflare endpoint that works on your network.",
+"Регион останется вашим. Смена региона через Psiphon доступна только для MASQUE.": "The region stays yours. Changing it through Psiphon works only with MASQUE.",
+"Сначала добавьте WARP, затем подберите рабочий адрес.": "Add WARP first, then look for a working address.",
+"Выберите WARP": "Choose WARP",
+"Адрес WARP обновлён": "WARP address updated",
+"Проверяю MASQUE (HTTP/2 TCP)…": "Checking MASQUE (HTTP/2 TCP)…"
 }

@@ -267,7 +267,8 @@ object WarpClient {
             val identity = identities[tunnel] ?: run {
                 progress(ru("Регистрирую WARP в Cloudflare…"))
                 try {
-                    register(tunnel, serverId).also { identities[tunnel] = it }
+                    val regServer = if (handshakeRegion.isNotBlank() && serverId <= 0L) AS_APP else serverId
+                    register(tunnel, regServer).also { identities[tunnel] = it }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -304,20 +305,37 @@ object WarpClient {
             )
             var check = check(outbound, serverId)
             if (!check.connected && !check.unsupported && outbound is Masque) {
-                // Many VPN servers block outbound UDP:443 (QUIC); Cloudflare MASQUE also listens on 2408, 4500, 500.
                 val defaultPort = outbound.serverPort
-                for (altPort in listOf(2408, 4500, 500)) {
-                    if (altPort == defaultPort) continue
-                    outbound.serverPort = altPort
-                    progress(ru("Проверяю MASQUE (порт $altPort)…"))
-                    val altCheck = check(outbound, serverId)
-                    if (altCheck.connected || altCheck.unsupported) {
-                        check = altCheck
-                        break
+                val defaultHttpVersion = outbound.http_version
+                if (!outbound.detour_handshake_only && outbound.handshake_region.isEmpty()) {
+                    // When a server blocks outbound UDP (QUIC), MASQUE over HTTP/2 (TCP:443) works over pure TCP.
+                    outbound.http_version = 2
+                    outbound.serverPort = 443
+                    progress(ru("Проверяю MASQUE (HTTP/2 TCP)…"))
+                    val h2Check = check(outbound, serverId)
+                    if (h2Check.connected || h2Check.unsupported) {
+                        check = h2Check
+                    } else {
+                        details += "$title (HTTP/2): ${h2Check.error}"
+                        outbound.http_version = defaultHttpVersion
+                        outbound.serverPort = defaultPort
                     }
-                    details += "$title (:$altPort): ${altCheck.error}"
                 }
-                if (!check.connected && !check.unsupported) outbound.serverPort = defaultPort
+                if (!check.connected && !check.unsupported) {
+                    // Many VPN servers block outbound UDP:443 (QUIC); Cloudflare MASQUE also listens on 2408, 4500, 500.
+                    for (altPort in listOf(2408, 4500, 500)) {
+                        if (altPort == defaultPort) continue
+                        outbound.serverPort = altPort
+                        progress(ru("Проверяю MASQUE (порт $altPort)…"))
+                        val altCheck = check(outbound, serverId)
+                        if (altCheck.connected || altCheck.unsupported) {
+                            check = altCheck
+                            break
+                        }
+                        details += "$title (:$altPort): ${altCheck.error}"
+                    }
+                    if (!check.connected && !check.unsupported) outbound.serverPort = defaultPort
+                }
             }
             if (check.connected || check.unsupported) return Draft(outbound, check, "", "")
             details += "$title: ${check.error}"

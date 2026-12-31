@@ -82,8 +82,14 @@ object MobileSettingsStyle {
                 val position=parent.getChildAdapterPosition(view)
                 val row=if(position>=0) (parent.adapter as? PreferenceGroupAdapter)?.getItem(position) else null
                 val category=row is PreferenceCategory
-                outRect.top=((if(category && position>0) (if(material) 14 else 2) else if(startsGroup(row)) 14 else 0)*density).toInt()
-                outRect.bottom=((if(category) 2 else if(material) MobileSegment.GAP_DP else 6)*density).toInt()
+                val note=!category && row?.isSelectable==false && row.widgetLayoutResource==0 && row.icon==null
+                outRect.top=((if(category && position>0) (if(material) 14 else 12) else if(startsGroup(row)) 14 else 0)*density).toInt()
+                outRect.bottom=((when {
+                    category -> if(material) 2 else 4
+                    material -> MobileSegment.GAP_DP
+                    note -> 8
+                    else -> 6
+                })*density).toInt()
             }
         })
         val styledBackgrounds = java.util.WeakHashMap<View, android.graphics.drawable.Drawable>()
@@ -114,8 +120,19 @@ object MobileSettingsStyle {
             if(category || note) {
                 view.minimumHeight=0
                 // A note's text starts where the headings do, not at the edge of the cards.
-                val side=if(note) (16*density).toInt() else 0
-                view.setPaddingRelative(if(note) side else view.paddingStart,(4*density).toInt(),if(note) side else view.paddingEnd,(2*density).toInt())
+                val side = (16 * density).toInt()
+                view.setPaddingRelative(side, (4 * density).toInt(), side, (4 * density).toInt())
+                if (category && !material) {
+                    view.findViewById<TextView>(android.R.id.title)?.let { titleView ->
+                        titleView.setPaddingRelative(titleView.paddingStart, 0, titleView.paddingEnd, 0)
+                        (titleView.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
+                            if (lp.topMargin != 0) {
+                                lp.topMargin = 0
+                                titleView.layoutParams = lp
+                            }
+                        }
+                    }
+                }
             } else {
                 // Material You: the paddings of the system settings.
                 view.minimumHeight=((if(material) 64 else 56)*density).toInt()

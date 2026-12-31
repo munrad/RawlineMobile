@@ -105,15 +105,17 @@ class MobileHomeFragment : ToolbarFragment() {
             host().toggleService()
         }
     }
-    /** A dot in the accent colour on the updates tile while a newer version is offered. */
+    /** A white dot at the top-right corner of the updates tile while a newer version is offered. */
     private fun updateUpdatesBadge() {
         val tile=updatesTile ?: return
         val offered=DataStore.updateCheckAuto && UpdateDiscovery.available.value!=null
         tile.foreground=if(!offered) null else object:android.graphics.drawable.Drawable() {
-            private val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color=MobilePalette.accent(tile.context) }
+            private val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (MobilePalette.light) MobilePalette.accent(tile.context) else Color.WHITE
+            }
             override fun draw(canvas: android.graphics.Canvas) {
                 val r=dp(4).toFloat()
-                canvas.drawCircle(bounds.right-r-dp(5),bounds.top+r+dp(5),r,paint)
+                canvas.drawCircle(bounds.right-r-dp(2),bounds.top+r+dp(2),r,paint)
             }
             override fun setAlpha(alpha: Int) {}
             override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {}
@@ -928,10 +930,13 @@ class MobileHomeFragment : ToolbarFragment() {
                     popup.menu.add(R.string.route_profile_quick_switch).setOnMenuItemClickListener { routingMenu(anchor); true }
                     // The menu has a width limit: the long label was cut short.
                     popup.menu.add(R.string.qmobile_groups_menu).setOnMenuItemClickListener { subscriptionsMenu(anchor); true }
-                    // The same dot the corner button shows, on the item it is about.
+                    // The same white dot at top-right of the label on the item it is about.
                     val updates=getString(R.string.qmobile_updates)
-                    val title=if(DataStore.updateCheckAuto && UpdateDiscovery.available.value!=null) android.text.SpannableString("$updates  ●").apply {
-                        setSpan(android.text.style.ForegroundColorSpan(MobilePalette.accent(requireContext())),updates.length+2,length,0)
+                    val title=if(DataStore.updateCheckAuto && UpdateDiscovery.available.value!=null) android.text.SpannableString("$updates ●").apply {
+                        val dotColor = if (MobilePalette.light) MobilePalette.accent(requireContext()) else Color.WHITE
+                        setSpan(android.text.style.ForegroundColorSpan(dotColor), updates.length + 1, length, 0)
+                        setSpan(android.text.style.SuperscriptSpan(), updates.length + 1, length, 0)
+                        setSpan(android.text.style.RelativeSizeSpan(0.7f), updates.length + 1, length, 0)
                     } else updates
                     popup.menu.add(title).setOnMenuItemClickListener { updatesMenu(anchor); true }
                     popup.show()
@@ -1354,7 +1359,7 @@ class MobileHomeFragment : ToolbarFragment() {
                 if(MobileStyle.material) MobileSegment.follow(rows)
                 val profileDrag=MobileReorder(rows,serverScroll,{ reorderActive(it) },{
                     saveReorder(group.id,MobileProfilePaging.reorder(ids,visibleProfiles.take(built).map { p -> p.id },it))
-                })
+                }, onHoldMenu = { id -> openProfileMenu(id, group) })
                 profileDrag.movable=true
                 val receiveProfile: (Long,Long?) -> Unit = { id,before ->
                     moveProfile(id,group.id,before ?: ids.getOrNull(window.end))
@@ -1816,18 +1821,35 @@ class MobileHomeFragment : ToolbarFragment() {
             val result=state.rows[id].takeUnless { state.testCurrent }
             val busy=id in TestSessionClient.queuedProfiles.value || (state.running && result != null && result.phase != app.rawline.mobile.ui.test.RowPhase.DONE)
             val serviceCheck = busy && state.kind == TestSpec.KIND_SERVICE
+            val ipText = if (state.kind == TestSpec.KIND_IP && result?.ok == true) {
+                listOf(app.rawline.mobile.ui.test.TestFormat.flag(result.country), result.ip)
+                    .filter { it.isNotEmpty() }.joinToString(" ")
+            } else ""
+            val speedText = if (state.kind == TestSpec.KIND_SPEED && result?.ok == true) {
+                listOfNotNull(
+                    result.dlSpeed.takeIf { it.isNotEmpty() }?.let { "↓$it" },
+                    result.ulSpeed.takeIf { it.isNotEmpty() }?.let { "↑$it" },
+                ).joinToString(" ")
+            } else ""
             val pingResult = result.takeUnless { state.kind == TestSpec.KIND_SERVICE }
             val latency=pingResult?.takeIf { it.ok }?.latency ?: (holder.tag as? Int ?: 0)
             // A failed test is stored as -1: the mark stays after the session that made it is gone.
             val unavailable=pingResult?.failed==true || (pingResult?.error?.isNotEmpty()==true && !ProxyEntity.isTestAborted(pingResult.error)) ||
                 (pingResult==null && !busy && holder.tag as? Int == -1)
-            val label=if(unavailable) getString(R.string.qmobile_unavailable) else if(latency>0) "$latency ms" else ""
+            val label=when {
+                unavailable -> getString(R.string.qmobile_unavailable)
+                ipText.isNotEmpty() -> ipText
+                speedText.isNotEmpty() -> speedText
+                latency > 0 -> "$latency ms"
+                else -> ""
+            }
             val marker = if (serviceCheck) "service:$label" else if (busy) "busy" else label
             val previous=holder.contentDescription?.toString()
             if(previous==marker) return@forEach
             holder.contentDescription=marker
+            val maxLabelDp = if (ipText.isNotEmpty() || speedText.isNotEmpty()) 156 else 90
             val labelWidth = if (label.isEmpty()) 0 else
-                (android.text.TextPaint().apply { textSize=12f*resources.displayMetrics.scaledDensity }.measureText(label)+dp(8)).toInt().coerceAtMost(dp(90))
+                (android.text.TextPaint().apply { textSize=12f*resources.displayMetrics.scaledDensity }.measureText(label)+dp(10)).toInt().coerceAtMost(dp(maxLabelDp))
             holder.layoutParams=holder.layoutParams.apply {
                 width = if (serviceCheck) dp(24) + labelWidth else if (busy) dp(28) else labelWidth
             }
@@ -1844,8 +1866,12 @@ class MobileHomeFragment : ToolbarFragment() {
             else if(busy) holder.addView(ProgressBar(requireContext()).apply {
                 indeterminateTintList=android.content.res.ColorStateList.valueOf(blue)
             },FrameLayout.LayoutParams(dp(20),dp(20),Gravity.CENTER))
-            else holder.addView(text(label,12f,if(unavailable) muted else ProxyEntity.latencyColor(latency)).apply {
-                gravity=Gravity.CENTER;setPadding(0,0,0,0);includeFontPadding=false
+            else holder.addView(text(label,12f,when {
+                unavailable -> muted
+                ipText.isNotEmpty() || speedText.isNotEmpty() -> ProxyEntity.latencyColor(50)
+                else -> ProxyEntity.latencyColor(latency)
+            }).apply {
+                gravity=Gravity.CENTER;setPadding(0,0,0,0);includeFontPadding=false;maxLines=1;ellipsize=android.text.TextUtils.TruncateAt.END
                 if(previous=="busy") { alpha=0f;animate().alpha(1f).setDuration(120).start() }
             },FrameLayout.LayoutParams(-1,-1))
         }
@@ -1868,6 +1894,91 @@ class MobileHomeFragment : ToolbarFragment() {
     private fun startServiceCheck(ids: List<Long>, groupId: Long) {
         if (!TestSessionClient.startProfiles(TestSpec.KIND_SERVICE, ids, groupId)) {
             Toast.makeText(requireContext(), R.string.profiles_test_busy, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun confirmSpeedTest(ids: List<Long>, groupId: Long) {
+        val run = {
+            if (!TestSessionClient.startProfiles(TestSpec.KIND_SPEED, ids, groupId)) {
+                Toast.makeText(requireContext(), R.string.profiles_test_busy, Toast.LENGTH_SHORT).show()
+            }
+        }
+        if (ids.size <= 1) {
+            run()
+            return
+        }
+        MobileAlertDialogBuilder(requireContext())
+            .setTitle(R.string.speed_test_confirm_title)
+            .setMessage(R.string.speed_test_confirm_message)
+            .setPositiveButton(R.string.profiles_test_start) { _, _ -> run() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun openProfileMenu(profileId: Long, group: ProxyGroup) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val profile = withContext(Dispatchers.IO) { ProfileManager.getProfile(profileId) } ?: return@launch
+            if (!isAdded) return@launch
+            val dialog = MobileSheetDialog(requireContext())
+            val body = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), 0, dp(16), dp(24)) }
+            val handle = FrameLayout(requireContext()).apply {
+                addView(View(requireContext()).apply { background = GradientDrawable().apply { setColor(muted); cornerRadius = dp(2).toFloat() } }, FrameLayout.LayoutParams(dp(36), dp(4), Gravity.CENTER))
+            }
+            body.addView(handle, LinearLayout.LayoutParams(-1, dp(48)))
+            body.addView(text(profile.displayName(), 18f).apply { strong() })
+            fun entry(label: String, icon: Int, action: () -> Unit) {
+                val row = LinearLayout(requireContext()).apply {
+                    gravity = Gravity.CENTER_VERTICAL; minimumHeight = dp(56); background = rowTile(this); isFocusable = true; contentDescription = label
+                    setOnClickListener { dialog.dismiss(); action() }
+                    MobileFeedback.apply(this)
+                }
+                row.addView(ImageView(requireContext()).apply { setImageResource(icon); imageTintList = android.content.res.ColorStateList.valueOf(blue) }, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginStart = dp(14) })
+                row.addView(text(label, 17f).apply { gravity = Gravity.CENTER_VERTICAL; rowTitle() }, LinearLayout.LayoutParams(-1, -2))
+                body.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = rowGap(8) })
+            }
+            entry(getString(R.string.qmobile_ping), R.drawable.ic_mobile_test) {
+                testMenu(longArrayOf(profile.id), profile.displayName(), group.id)
+            }
+            entry(ru("Тест выходного IP"), R.drawable.ic_mobile_globe) {
+                if (!TestSessionClient.startProfiles(TestSpec.KIND_IP, listOf(profile.id), group.id)) {
+                    Toast.makeText(requireContext(), R.string.profiles_test_busy, Toast.LENGTH_SHORT).show()
+                }
+            }
+            entry(ru("Спидтест"), R.drawable.ic_baseline_speed_24) {
+                confirmSpeedTest(listOf(profile.id), group.id)
+            }
+            entry(getString(R.string.service_check), R.drawable.ic_baseline_check_circle_24) {
+                profileServiceCheck(profile)
+            }
+            entry(getString(R.string.qmobile_share), R.drawable.ic_mobile_share) {
+                shareProfile(profile)
+            }
+            val pinned = profile.id in pinnedProfiles()
+            entry(getString(if (pinned) R.string.qmobile_unpin else R.string.qmobile_pin), if (pinned) R.drawable.ic_mobile_pin_off else R.drawable.ic_mobile_pin) {
+                togglePinnedProfile(profile.id)
+            }
+            if (!group.isSubscription || !group.subOptions.hideServerSettings) {
+                entry(getString(R.string.qmobile_edit), R.drawable.ic_mobile_settings) {
+                    startActivity(profile.profileSettingsIntent(requireContext(), group.isSubscription))
+                }
+            }
+            entry(getString(R.string.qmobile_delete), R.drawable.ic_mobile_delete) {
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val result = withContext(Dispatchers.IO) { ProfileManager.batchDeleteProfiles(listOf(profile.id), stopRunning = true) }
+                    if (!result.ok) Toast.makeText(requireContext(), R.string.qmobile_delete_failed, Toast.LENGTH_LONG).show()
+                    else if (profile.type == "qwdtt" && profile.id !in result.kept) app.rawline.mobile.ktx.runOnDefaultDispatcher {
+                        if (app.rawline.mobile.deploy.QwdttProfileApi.releaseDeleted(listOf(profile)) > 0) withContext(Dispatchers.Main) {
+                            Toast.makeText(app.rawline.mobile.ktx.app, ru("Устройство отвязано от сервера"), Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                }
+            }
+            dialog.setContentView(androidx.core.widget.NestedScrollView(MobilePalette.scrollContext(requireContext())).apply {
+                isHorizontalScrollBarEnabled = false
+                clipToPadding = false
+                addView(body, FrameLayout.LayoutParams(-1, -2))
+            })
+            dialog.show()
         }
     }
 
@@ -1958,6 +2069,22 @@ class MobileHomeFragment : ToolbarFragment() {
             startActivity(Intent(requireContext(),ProviderRoutingActivity::class.java).putExtra("groupId",group.id))
         }
         entry(getString(R.string.qmobile_ping),R.drawable.ic_mobile_test) { viewLifecycleOwner.lifecycleScope.launch { val ids=withContext(Dispatchers.IO) { SagerDatabase.proxyDao.getByGroup(group.id).map { it.id }.toLongArray() };testMenu(ids,group.displayName(),group.id,true) } }
+        entry(ru("Тест выходного IP"), R.drawable.ic_mobile_globe) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val ids = withContext(Dispatchers.IO) { ProfileManager.memberIds(group.id) }
+                if (ids.isEmpty()) return@launch
+                if (!TestSessionClient.startProfiles(TestSpec.KIND_IP, ids, group.id)) {
+                    Toast.makeText(requireContext(), R.string.profiles_test_busy, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+        entry(ru("Спидтест"), R.drawable.ic_baseline_speed_24) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                val ids = withContext(Dispatchers.IO) { ProfileManager.memberIds(group.id) }
+                if (ids.isEmpty()) return@launch
+                confirmSpeedTest(ids, group.id)
+            }
+        }
         entry(getString(R.string.service_check), R.drawable.ic_baseline_check_circle_24) {
             viewLifecycleOwner.lifecycleScope.launch {
                 val ids = withContext(Dispatchers.IO) { ProfileManager.memberIds(group.id) }
@@ -2183,31 +2310,50 @@ class MobileHomeFragment : ToolbarFragment() {
         val context=requireContext()
         val rows=LinearLayout(context).apply { orientation=LinearLayout.VERTICAL }
         val content = ScrollView(MobilePalette.scrollContext(context)).apply {
-            MobilePalette.showScrollIndicator(this)
+            isVerticalScrollBarEnabled = false
             addView(rows)
         }
-        val window=android.widget.PopupWindow(MobilePalette.insetPopupScroller(content),minOf(resources.displayMetrics.widthPixels-dp(32),dp(340)),ViewGroup.LayoutParams.WRAP_CONTENT,true).apply {
-            setBackgroundDrawable(MobilePalette.popupShape(context))
+        val popupContent = MobilePalette.insetPopupScroller(content)
+        val window=android.widget.PopupWindow(popupContent,minOf(resources.displayMetrics.widthPixels-dp(24),dp(360)),ViewGroup.LayoutParams.WRAP_CONTENT,true).apply {
+            setBackgroundDrawable(if(MobileStyle.material) MobilePalette.popupShape(context) else MobilePalette.frostedShape(context))
             animationStyle=MobileScreenMotion.popup
             elevation=dp(8).toFloat()
         }
-        fun row(title: String, checked: Boolean? = null, enabled: Boolean = true, click: () -> Unit = {}) {
-            rows.addView(LinearLayout(context).apply {
+        fun row(title: CharSequence, checked: Boolean? = null, enabled: Boolean = true, dot: Boolean = false, click: () -> Unit = {}) {
+            val container = FrameLayout(context)
+            val line = LinearLayout(context).apply {
                 orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL
-                minimumHeight=dp(48);setPadding(dp(16),dp(8),dp(12),dp(8))
-                addView(text(title,15f,if(enabled) MobilePalette.text else MobilePalette.muted).apply { setPadding(0,0,dp(8),0) },LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
+                minimumHeight=dp(48);setPadding(dp(16),dp(8),dp(14),dp(8))
+                addView(text(title.toString(),15f,if(enabled) MobilePalette.text else MobilePalette.muted).apply {
+                    text = title
+                    setPadding(0,0,dp(8),0)
+                },LinearLayout.LayoutParams(0,ViewGroup.LayoutParams.WRAP_CONTENT,1f))
                 if(checked!=null) addView(android.widget.CheckBox(context).apply {
                     isChecked=checked;isClickable=false;isFocusable=false
                 })
-                if(enabled) { isClickable=true;MobileFeedback.apply(this);setOnClickListener { window.dismiss();click() } }
-            })
+            }
+            container.addView(line, FrameLayout.LayoutParams(-1, -2))
+            if (dot) {
+                val dotSize = dp(7)
+                container.addView(View(context).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(if (MobilePalette.light) MobilePalette.accent(context) else Color.WHITE)
+                    }
+                }, FrameLayout.LayoutParams(dotSize, dotSize, Gravity.TOP or Gravity.END).apply {
+                    topMargin = dp(8); marginEnd = dp(10)
+                })
+            }
+            if(enabled) { container.isClickable=true;MobileFeedback.apply(container);container.setOnClickListener { window.dismiss();click() } }
+            rows.addView(container, LinearLayout.LayoutParams(-1, -2))
         }
         row(getString(R.string.allow_beta_update),DataStore.allowBetaUpdate) { DataStore.allowBetaUpdate=!DataStore.allowBetaUpdate;UpdateDiscovery.refresh() }
         row(getString(R.string.update_home_auto),DataStore.updateCheckAuto) { DataStore.updateCheckAuto=!DataStore.updateCheckAuto;UpdateDiscovery.refresh() }
-        row(getString(R.string.update_check)) { UpdateActivity.start(context) }
-        // A found version sits right under the check, the installed one below a line.
-        UpdateDiscovery.available.value?.takeIf { DataStore.updateCheckAuto }?.let { offer ->
-            row(getString(R.string.update_home_banner,offer.versionName)) { UpdateActivity.start(context,offer) }
+        val offered = UpdateDiscovery.available.value?.takeIf { DataStore.updateCheckAuto }
+        if (offered != null) {
+            row(getString(R.string.update_home_banner, offered.versionName), dot = true) { UpdateActivity.start(context, offered) }
+        } else {
+            row(getString(R.string.update_check)) { UpdateActivity.start(context) }
         }
         rows.addView(View(context).apply { setBackgroundColor(MobilePalette.outline) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,maxOf(1,dp(1)/2)).apply { setMargins(dp(16),dp(4),dp(16),dp(4)) })
@@ -2219,9 +2365,9 @@ class MobileHomeFragment : ToolbarFragment() {
             val frame = android.graphics.Rect().also { anchor.getWindowVisibleDisplayFrame(it) }
             (position[1] - frame.top).coerceAtLeast(1)
         } else window.getMaxAvailableHeight(anchor).coerceAtLeast(1)
-        content.measure(View.MeasureSpec.makeMeasureSpec(window.width, View.MeasureSpec.EXACTLY),
+        popupContent.measure(View.MeasureSpec.makeMeasureSpec(window.width, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(maxHeight, View.MeasureSpec.AT_MOST))
-        window.height = content.measuredHeight
+        window.height = popupContent.measuredHeight
         window.showAsDropDown(anchor, 0, if (above) -anchor.height - window.height else 0)
         anchor.closeWithScreen(window)
     }
@@ -2329,36 +2475,47 @@ class MobileHomeFragment : ToolbarFragment() {
     private var cachedExitProfileId: Long = -1L
 
     private fun lookupCurrentExitIp(): String? {
+        if (!DataStore.serviceState.connected) return null
         val now = System.currentTimeMillis()
         val pid = DataStore.currentProfile
         if (pid == cachedExitProfileId && now - cachedExitIpAt < 30_000L && !cachedExitIp.isNullOrEmpty()) {
             return cachedExitIp
         }
+        val client = app.rawline.mobile.ktx.newHttpClient(viaProxy = true, timeoutSeconds = 4)
         for (urlStr in listOf("https://ipwho.is/", "https://ipinfo.io/json")) {
             try {
-                val conn = (java.net.URL(urlStr).openConnection() as java.net.HttpURLConnection).apply {
-                    connectTimeout = 3000
-                    readTimeout = 3000
-                    requestMethod = "GET"
-                    setRequestProperty("Accept", "application/json")
-                }
-                try {
-                    if (conn.responseCode in 200..299) {
-                        val text = conn.inputStream.bufferedReader().use { it.readText() }
-                        val ip = org.json.JSONObject(text).optString("ip", "").trim()
+                val request = okhttp3.Request.Builder()
+                    .url(urlStr)
+                    .header("Accept", "application/json")
+                    .build()
+                client.newCall(request).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val text = resp.body?.string().orEmpty()
+                        val json = org.json.JSONObject(text)
+                        val ip = json.optString("ip", "").trim()
                         if (ip.isNotEmpty()) {
-                            cachedExitIp = ip
+                            val cc = json.optString("country_code", "").ifBlank {
+                                json.optString("country", "")
+                            }.trim().uppercase()
+                            val flag = countryCodeToFlag(cc)
+                            val formatted = if (flag.isNotEmpty()) "$flag $ip" else ip
+                            cachedExitIp = formatted
                             cachedExitIpAt = now
                             cachedExitProfileId = pid
-                            return ip
+                            return formatted
                         }
                     }
-                } finally {
-                    conn.disconnect()
                 }
             } catch (_: Throwable) {
             }
         }
         return null
+    }
+
+    private fun countryCodeToFlag(code: String): String {
+        if (code.length != 2 || !code[0].isLetter() || !code[1].isLetter()) return ""
+        val first = Character.toChars(0x1F1E6 + (code[0] - 'A'))
+        val second = Character.toChars(0x1F1E6 + (code[1] - 'A'))
+        return String(first) + String(second)
     }
 }

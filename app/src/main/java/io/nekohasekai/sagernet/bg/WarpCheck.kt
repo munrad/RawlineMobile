@@ -75,10 +75,16 @@ object WarpCheck {
             testId = nextId.getAndDecrement()
             overrides[testId] = Chain().apply { list = arrayListOf(serverId, warpId) }
         }
+        val masque = warp as? app.rawline.mobile.outbound.types.Masque
+        val minTimeoutMs = when {
+            masque != null && masque.handshake_region.isNotEmpty() -> 30_000
+            masque != null && masque.detour_handshake_only -> 20_000
+            else -> 12_000
+        }
         return prepared(testId, overrides, checkId) { build, request ->
             request.url = DataStore.testUrl
             request.maxConcurrency = 1
-            request.timeoutMs = DataStore.urlTestTimeoutMs.coerceAtLeast(8000)
+            request.timeoutMs = DataStore.urlTestTimeoutMs.coerceAtLeast(minTimeoutMs)
             request.traceColo = true
             val result = ScanBinding.urlTest(session(checkId), request, build.outboundTags.map { "WARP" }, warmLatency = false)
                 .firstOrNull() ?: return@prepared failed("")

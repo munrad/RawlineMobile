@@ -55,7 +55,7 @@ class UpdateActivity : ThemedActivity() {
         binding = LayoutUpdateBinding.inflate(layoutInflater)
         setContentView(binding.root)
         window.setBackgroundDrawableResource(android.R.color.transparent)
-        binding.root.background = MobilePalette.rowShape(this)
+        binding.root.background = MobilePalette.frostedShape(this)
         binding.root.clipToOutline = true
         listOf(binding.title, binding.message, binding.progressText).forEach { it.setTextColor(MobilePalette.text) }
         binding.currentVersion.setTextColor(MobilePalette.muted)

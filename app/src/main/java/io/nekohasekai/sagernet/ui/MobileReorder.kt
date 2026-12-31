@@ -19,6 +19,7 @@ internal class MobileReorder(
     // Lets the owner shrink tall items (expanded subscriptions) for the gesture and restore them afterwards.
     private val prepare: (View) -> Unit = {},
     private val release: (View) -> Unit = {},
+    private val onHoldMenu: ((Long) -> Unit)? = null,
 ) {
     private val ids=linkedMapOf<View,Long>()
     /** Profile rows: another group's [acceptFrom] zone may take the dragged item. */
@@ -32,6 +33,8 @@ internal class MobileReorder(
     private var original=emptyList<View>()
     private var accepted=false
     private var transferred=false
+    private var startFinger=Float.NaN
+    private var dragged=false
     val draggedId: Long? get() = source?.let(ids::get)
     private var insertionMarker: View?=null
     private var incomingSource: MobileReorder?=null
@@ -70,7 +73,7 @@ internal class MobileReorder(
             val edge=56*container.resources.displayMetrics.density
             val extent=if(horizontal) scroll.width else scroll.height
             val delta=when { position<edge -> -12; position>extent-edge -> 12; else -> 0 }
-            if(delta!=0) {
+            if(delta!=0 && this@MobileReorder.dragged) {
                 val before=if(horizontal) scroll.scrollX else scroll.scrollY
                 val step=(delta*container.resources.displayMetrics.density).toInt()
                 scroll.scrollBy(if(horizontal) step else 0,if(horizontal) 0 else step)
@@ -89,7 +92,9 @@ internal class MobileReorder(
                     DragEvent.ACTION_DRAG_LOCATION -> {
                         clearInsertion()
                         pointer=if(horizontal) event.x else event.y
-                        source?.let { move(it,pointer) }
+                        val at=IntArray(2);container.getLocationOnScreen(at)
+                        noteDrag(at[if(horizontal) 0 else 1]+pointer)
+                        if(dragged) source?.let { move(it,pointer) }
                         container.removeCallbacks(scrollStep)
                         container.postOnAnimation(scrollStep)
                         true
@@ -110,7 +115,7 @@ internal class MobileReorder(
             // A remote or keyboard has no drag: holding OK picks the item up, the arrows move it, OK or Back puts it down.
             if(!handle.isInTouchMode) { keyMove(handle,item); return@setOnLongClickListener true }
             original=children()
-            source=item;accepted=false;transferred=false
+            source=item;accepted=false;transferred=false;dragged=false
             handle.parent.requestDisallowInterceptTouchEvent(true)
             active(true)
             prepare(item)
@@ -138,6 +143,7 @@ internal class MobileReorder(
                     val containerLocation=IntArray(2);container.getLocationOnScreen(containerLocation)
                     val axis=if(horizontal) 0 else 1
                     pointer=handleLocation[axis]-containerLocation[axis]+(if(horizontal) handle.width else handle.height)/2f
+                    startFinger=Float.NaN
                     container.postOnAnimation(scrollStep)
                 } else finish(false)
             }.start()
@@ -266,7 +272,8 @@ internal class MobileReorder(
                         if(positioned) previewInsertion(state,zone,event.y)
                         val before=if(positioned) incomingBeforeId else null
                         clearInsertion()
-                        if(!state.transferred) state.draggedId?.let {
+                        // A row held and let go in place was not moved: its menu opens instead.
+                        if(state.dragged && !state.transferred) state.draggedId?.let {
                             state.transferred=true
                             receive(it,before)
                         }
@@ -278,6 +285,7 @@ internal class MobileReorder(
     }
 
     private fun previewInsertion(state: MobileReorder, zone: View, y: Float) {
+        if(!state.dragged) return
         val location=IntArray(2);zone.getLocationOnScreen(location)
         incomingSource=state;incomingY=location[1]+y
         state.container.removeCallbacks(state.scrollStep)
@@ -318,10 +326,19 @@ internal class MobileReorder(
         val at=IntArray(2);view.getLocationOnScreen(at)
         val mine=IntArray(2);container.getLocationOnScreen(mine)
         val axis=if(horizontal) 0 else 1
-        pointer=at[axis]+(if(horizontal) x else y)-mine[axis]
+        val finger=at[axis]+(if(horizontal) x else y)
+        pointer=finger-mine[axis]
+        noteDrag(finger)
     }
 
-    fun cancel() { clearInsertion();finish(false) }
+    /** On the screen: the group strip that shows up for a drag shifts the list under a finger that rests. */
+    private fun noteDrag(finger: Float) {
+        if(startFinger.isNaN()) startFinger=finger
+        else if(kotlin.math.abs(finger-startFinger)>12*container.resources.displayMetrics.density) dragged=true
+    }
+
+    /** Leaving the screen under a held row must not open its menu. */
+    fun cancel() { clearInsertion();dragged=source!=null;finish(false) }
     fun endDrag(result: Boolean) { finish(accepted && result && !transferred) }
     fun prune() { ids.keys.retainAll(children().toSet()) }
 
@@ -348,9 +365,13 @@ internal class MobileReorder(
         item.alpha=1f
         item.scaleX=heldScale;item.scaleY=heldScale
         item.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+        val wasHoldOnly = !changed && !transferred && !dragged
+        val holdId = if (wasHoldOnly) ids[item] else null
         original=emptyList()
+        dragged=false
         if(commit && changed) save(order.mapNotNull { ids[it] })
         else active(false)
+        if(holdId != null) onHoldMenu?.invoke(holdId)
     }
 
 }
